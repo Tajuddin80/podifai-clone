@@ -1,0 +1,63 @@
+{% doc %}
+  Podifai Customizer Block
+  Allows merchants to select patches and upload custom patch images directly via Theme Editor settings.
+{% enddoc %}
+
+<div class="podifai-block-item" {{ block.shopify_attributes }}>
+  {% render 'podifai-customizer' %}
+</div>
+
+{% schema %}
+{
+  "name": "Podifai Customizer",
+  "tag": "div",
+  "class": "podifai-customizer-block",
+  "settings": [
+    {
+      "type": "text",
+      "id": "category_title",
+      "label": "Category Title",
+      "default": "Character Patches"
+    },
+    {
+      "type": "header",
+      "content": "Custom Patch Images (Upload up to 6)"
+    },
+    {
+      "type": "image_picker",
+      "id": "patch_image_1",
+      "label": "Patch Image 1"
+    },
+    {
+      "type": "image_picker",
+      "id": "patch_image_2",
+      "label": "Patch Image 2"
+    },
+    {
+      "type": "image_picker",
+      "id": "patch_image_3",
+      "label": "Patch Image 3"
+    },
+    {
+      "type": "image_picker",
+      "id": "patch_image_4",
+      "label": "Patch Image 4"
+    },
+    {
+      "type": "image_picker",
+      "id": "patch_image_5",
+      "label": "Patch Image 5"
+    },
+    {
+      "type": "image_picker",
+      "id": "patch_image_6",
+      "label": "Patch Image 6"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Podifai Customizer"
+    }
+  ]
+}
+{% endschema %}
