@@ -47,8 +47,8 @@
     data-patch-addon-variant="{{ patch_addon_variant_id }}"
     data-embroidery-price="{{ embroidery_unit_price }}"
     data-embroidery-addon-variant="{{ embroidery_addon_variant_id }}"
-    data-cloud-name="{{ custom_settings.cloudinary_cloud_name | escape }}"
-    data-upload-preset="{{ custom_settings.cloudinary_upload_preset | escape }}"
+    data-cloud-name="{{ custom_settings.cloudinary_cloud_name | default: 'tifgkltm' | escape }}"
+    data-upload-preset="{{ custom_settings.cloudinary_upload_preset | default: 'shopify_preset_podifai' | escape }}"
     style="display: none;"
   ></div>
 
@@ -1795,7 +1795,6 @@
               type="text"
               class="podifai-text-input"
               maxlength="10"
-              placeholder="e.g. Taj, Uddin, 2026..."
               value="${line.text || ''}"
               autocomplete="off"
             >
@@ -1880,18 +1879,20 @@
       });
     }
 
-    // Compact Merged Background + Design Snapshot Generator (Optimized for Shopify Cart Limits)
+    // Ultra High-Definition Composite Snapshot Generator for Cloudinary
     async function generateFullCustomizationSnapshot() {
       const activeImgEl = document.querySelector('.product-image-wrapper.active img') || document.querySelector('.product-main-image') || document.querySelector('.product-images img');
 
-      // Use a compact 360x360 size to ensure the Base64 payload stays well under Shopify's 10KB cart cookie limit
-      const exportW = 360;
-      const exportH = 360;
+      // High resolution canvas export (1200x1200 for crystal-clear embroidery & patch details)
+      const exportW = 1200;
+      const exportH = 1200;
 
       const exportCanvas = document.createElement('canvas');
       exportCanvas.width = exportW;
       exportCanvas.height = exportH;
       const ctx = exportCanvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
 
       // 1. Draw product background image (e.g. Joy Bag / Snowboard)
       if (activeImgEl && (activeImgEl.complete || activeImgEl.naturalWidth > 0)) {
@@ -1926,9 +1927,9 @@
         layer.draw();
       }
 
-      // 3. Draw Konva canvas elements (patches + embroidery text) over background
+      // 3. Draw Konva canvas elements (patches + embroidery text) in high resolution (pixelRatio: 2)
       if (stage) {
-        const konvaDataUrl = stage.toDataURL({ pixelRatio: 1 });
+        const konvaDataUrl = stage.toDataURL({ pixelRatio: 2 });
         await new Promise((resolve) => {
           const konvaImg = new Image();
           konvaImg.crossOrigin = 'anonymous';
@@ -1941,9 +1942,8 @@
         });
       }
 
-      // Export as compact JPEG with 0.6 quality (typically only ~6KB, safe for Shopify cart)
-      const base64Jpg = exportCanvas.toDataURL('image/jpeg', 0.6);
-      return base64Jpg;
+      // Export as crystal-clear high-definition PNG image
+      return exportCanvas.toDataURL('image/png');
     }
 
     // Direct Cloudinary Upload Function (Zero Backend Required)
