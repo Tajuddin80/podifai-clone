@@ -1,45 +1,692 @@
 {% doc %}
   Podifai Customizer Block
-  Supports dynamic patch uploads and alphabet image category bundles.
+  Single clean block containing all Category Uploads, Thread Colors, Dynamic Surcharge Pricing & Checkout Addons.
 {% enddoc %}
 
 <div class="podifai-block-item" {{ block.shopify_attributes }}>
-  {% render 'podifai-customizer' %}
+  {% render 'podifai-customizer', block: block %}
 </div>
 
 {% schema %}
 {
-  "name": "Podifai Customizer",
-  "tag": "div",
-  "class": "podifai-customizer-block",
-  "settings": [
-    {
-      "type": "text",
-      "id": "patch_price",
-      "label": "Patch Price Label",
-      "default": "RM6.00"
-    },
-    {
-      "type": "text",
-      "id": "embroidery_price",
-      "label": "Embroidery Price Label",
-      "default": "RM20.00"
-    },
-    {
-      "type": "header",
-      "content": "Alphabet Category Options"
-    },
-    {
-      "type": "text",
-      "id": "alphabet_categories",
-      "label": "Alphabet Category List (Comma separated)",
-      "default": "Blue capital letters, Pink Glitter, Mix color letters, Yellow capital letters, Black capital letters"
-    }
-  ],
-  "presets": [
-    {
-      "name": "Podifai Customizer"
-    }
-  ]
+    "name": "Podifai Customizer",
+    "tag": "div",
+    "class": "podifai-customizer-block",
+    "settings": [
+        {
+            "type": "header",
+            "content": "Cloud Image Hosting (Optional - Cloudinary Direct)"
+        },
+        {
+            "type": "text",
+            "id": "cloudinary_cloud_name",
+            "label": "Cloudinary Cloud Name",
+            "info": "Your free Cloudinary Cloud Name (e.g. demo or my-store)"
+        },
+        {
+            "type": "text",
+            "id": "cloudinary_upload_preset",
+            "label": "Cloudinary Unsigned Upload Preset",
+            "info": "Your unsigned upload preset name (e.g. unsigned_presets)"
+        },
+        {
+            "type": "header",
+            "content": "1. Pricing & Checkout Surcharge Addons"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_addon_surcharges",
+            "label": "Charge Surcharges at Checkout via Addons",
+            "default": true,
+            "info": "Automatically bundles patch and embroidery fees into checkout"
+        },
+        {
+            "type": "product",
+            "id": "patch_addon_product",
+            "label": "Patch Surcharge Product",
+            "info": "Select the addon product priced per patch (e.g. $6.00)"
+        },
+        {
+            "type": "product",
+            "id": "embroidery_addon_product",
+            "label": "Embroidery Surcharge Product",
+            "info": "Select the addon product priced per embroidery text (e.g. $20.00)"
+        },
+        {
+            "type": "text",
+            "id": "patch_addon_variant_id",
+            "label": "Direct Patch Addon Variant ID (Optional)",
+            "info": "Paste the numerical Variant ID (e.g. 45678901234) if using direct ID"
+        },
+        {
+            "type": "text",
+            "id": "embroidery_addon_variant_id",
+            "label": "Direct Embroidery Addon Variant ID (Optional)",
+            "info": "Paste the numerical Variant ID (e.g. 45678901235) if using direct ID"
+        },
+        {
+            "type": "text",
+            "id": "currency_symbol",
+            "label": "Currency Symbol / Prefix",
+            "default": "RM"
+        },
+        {
+            "type": "text",
+            "id": "patch_unit_price",
+            "label": "Fallback Patch Price Per Item",
+            "default": "6.00"
+        },
+        {
+            "type": "text",
+            "id": "patch_label_text",
+            "label": "Patch Sublabel Text",
+            "default": "Choose your patches:"
+        },
+        {
+            "type": "text",
+            "id": "embroidery_unit_price",
+            "label": "Fallback Embroidery Price Per Text",
+            "default": "20.00"
+        },
+        {
+            "type": "text",
+            "id": "embroidery_heading_text",
+            "label": "Embroidery Section Title",
+            "default": "4. Select Embroidery (optional)"
+        },
+        {
+            "type": "text",
+            "id": "text_input_label_text",
+            "label": "Text Field Label",
+            "default": "Enter Text (Up to 10 characters):"
+        },
+        {
+            "type": "header",
+            "content": "2. Character Patches Categories"
+        },
+        {
+            "type": "checkbox",
+            "id": "show_default_char_categories",
+            "label": "Show Default Built-in Categories (1\u20132)",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_char_cat_1",
+            "label": "Enable Custom Character Category 1",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "char_cat_1_title",
+            "label": "Category 1 Title",
+            "default": "Cute Animals"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_1",
+            "label": "Cat 1 - Patch 1 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_2",
+            "label": "Cat 1 - Patch 2 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_3",
+            "label": "Cat 1 - Patch 3 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_4",
+            "label": "Cat 1 - Patch 4 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_5",
+            "label": "Cat 1 - Patch 5 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_6",
+            "label": "Cat 1 - Patch 6 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_7",
+            "label": "Cat 1 - Patch 7 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_8",
+            "label": "Cat 1 - Patch 8 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_9",
+            "label": "Cat 1 - Patch 9 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_1_img_10",
+            "label": "Cat 1 - Patch 10 Image"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_char_cat_2",
+            "label": "Enable Custom Character Category 2",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "char_cat_2_title",
+            "label": "Category 2 Title",
+            "default": "Snacks & Food"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_1",
+            "label": "Cat 2 - Patch 1 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_2",
+            "label": "Cat 2 - Patch 2 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_3",
+            "label": "Cat 2 - Patch 3 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_4",
+            "label": "Cat 2 - Patch 4 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_5",
+            "label": "Cat 2 - Patch 5 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_6",
+            "label": "Cat 2 - Patch 6 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_7",
+            "label": "Cat 2 - Patch 7 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_8",
+            "label": "Cat 2 - Patch 8 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_9",
+            "label": "Cat 2 - Patch 9 Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "char_cat_2_img_10",
+            "label": "Cat 2 - Patch 10 Image"
+        },
+        {
+            "type": "header",
+            "content": "3. Alphabet Patches Categories"
+        },
+        {
+            "type": "checkbox",
+            "id": "show_default_alpha_categories",
+            "label": "Show Default Built-in Alphabet Categories",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_alpha_cat_1",
+            "label": "Enable Custom Alphabet Category 1",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "alpha_cat_1_title",
+            "label": "Alphabet Category 1 Title",
+            "default": "Custom Glitter"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_a",
+            "label": "Cat 1 - Letter A Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_b",
+            "label": "Cat 1 - Letter B Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_c",
+            "label": "Cat 1 - Letter C Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_d",
+            "label": "Cat 1 - Letter D Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_e",
+            "label": "Cat 1 - Letter E Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_f",
+            "label": "Cat 1 - Letter F Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_g",
+            "label": "Cat 1 - Letter G Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_h",
+            "label": "Cat 1 - Letter H Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_i",
+            "label": "Cat 1 - Letter I Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_j",
+            "label": "Cat 1 - Letter J Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_k",
+            "label": "Cat 1 - Letter K Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_l",
+            "label": "Cat 1 - Letter L Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_m",
+            "label": "Cat 1 - Letter M Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_n",
+            "label": "Cat 1 - Letter N Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_o",
+            "label": "Cat 1 - Letter O Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_p",
+            "label": "Cat 1 - Letter P Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_q",
+            "label": "Cat 1 - Letter Q Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_r",
+            "label": "Cat 1 - Letter R Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_s",
+            "label": "Cat 1 - Letter S Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_t",
+            "label": "Cat 1 - Letter T Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_u",
+            "label": "Cat 1 - Letter U Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_v",
+            "label": "Cat 1 - Letter V Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_w",
+            "label": "Cat 1 - Letter W Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_x",
+            "label": "Cat 1 - Letter X Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_y",
+            "label": "Cat 1 - Letter Y Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_1_img_z",
+            "label": "Cat 1 - Letter Z Image"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_alpha_cat_2",
+            "label": "Enable Custom Alphabet Category 2",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "alpha_cat_2_title",
+            "label": "Alphabet Category 2 Title",
+            "default": "Custom Embroidery"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_a",
+            "label": "Cat 2 - Letter A Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_b",
+            "label": "Cat 2 - Letter B Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_c",
+            "label": "Cat 2 - Letter C Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_d",
+            "label": "Cat 2 - Letter D Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_e",
+            "label": "Cat 2 - Letter E Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_f",
+            "label": "Cat 2 - Letter F Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_g",
+            "label": "Cat 2 - Letter G Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_h",
+            "label": "Cat 2 - Letter H Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_i",
+            "label": "Cat 2 - Letter I Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_j",
+            "label": "Cat 2 - Letter J Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_k",
+            "label": "Cat 2 - Letter K Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_l",
+            "label": "Cat 2 - Letter L Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_m",
+            "label": "Cat 2 - Letter M Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_n",
+            "label": "Cat 2 - Letter N Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_o",
+            "label": "Cat 2 - Letter O Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_p",
+            "label": "Cat 2 - Letter P Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_q",
+            "label": "Cat 2 - Letter Q Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_r",
+            "label": "Cat 2 - Letter R Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_s",
+            "label": "Cat 2 - Letter S Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_t",
+            "label": "Cat 2 - Letter T Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_u",
+            "label": "Cat 2 - Letter U Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_v",
+            "label": "Cat 2 - Letter V Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_w",
+            "label": "Cat 2 - Letter W Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_x",
+            "label": "Cat 2 - Letter X Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_y",
+            "label": "Cat 2 - Letter Y Image"
+        },
+        {
+            "type": "image_picker",
+            "id": "alpha_cat_2_img_z",
+            "label": "Cat 2 - Letter Z Image"
+        },
+        {
+            "type": "header",
+            "content": "4. Embroidery Thread Colors"
+        },
+        {
+            "type": "checkbox",
+            "id": "show_default_thread_colors",
+            "label": "Show Default 4 Thread Colors",
+            "default": true
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_1",
+            "label": "Enable Custom Thread Color 1",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_1_name",
+            "label": "Thread 1 Name",
+            "default": "Color 1"
+        },
+        {
+            "type": "color",
+            "id": "thread_1_color",
+            "label": "Thread 1 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_2",
+            "label": "Enable Custom Thread Color 2",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_2_name",
+            "label": "Thread 2 Name",
+            "default": "Color 2"
+        },
+        {
+            "type": "color",
+            "id": "thread_2_color",
+            "label": "Thread 2 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_3",
+            "label": "Enable Custom Thread Color 3",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_3_name",
+            "label": "Thread 3 Name",
+            "default": "Color 3"
+        },
+        {
+            "type": "color",
+            "id": "thread_3_color",
+            "label": "Thread 3 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_4",
+            "label": "Enable Custom Thread Color 4",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_4_name",
+            "label": "Thread 4 Name",
+            "default": "Color 4"
+        },
+        {
+            "type": "color",
+            "id": "thread_4_color",
+            "label": "Thread 4 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_5",
+            "label": "Enable Custom Thread Color 5",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_5_name",
+            "label": "Thread 5 Name",
+            "default": "Color 5"
+        },
+        {
+            "type": "color",
+            "id": "thread_5_color",
+            "label": "Thread 5 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_6",
+            "label": "Enable Custom Thread Color 6",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_6_name",
+            "label": "Thread 6 Name",
+            "default": "Color 6"
+        },
+        {
+            "type": "color",
+            "id": "thread_6_color",
+            "label": "Thread 6 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_7",
+            "label": "Enable Custom Thread Color 7",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_7_name",
+            "label": "Thread 7 Name",
+            "default": "Color 7"
+        },
+        {
+            "type": "color",
+            "id": "thread_7_color",
+            "label": "Thread 7 Color",
+            "default": "#FFFFFF"
+        },
+        {
+            "type": "checkbox",
+            "id": "enable_thread_8",
+            "label": "Enable Custom Thread Color 8",
+            "default": false
+        },
+        {
+            "type": "text",
+            "id": "thread_8_name",
+            "label": "Thread 8 Name",
+            "default": "Color 8"
+        },
+        {
+            "type": "color",
+            "id": "thread_8_color",
+            "label": "Thread 8 Color",
+            "default": "#FFFFFF"
+        }
+    ],
+    "presets": [
+        {
+            "name": "Podifai Customizer"
+        }
+    ]
 }
 {% endschema %}

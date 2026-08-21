@@ -39,14 +39,16 @@
   endif
 %}
 
-<{{ wrapper }}
-  class="image {{ class }}"
-  {% if url %}
-    href="{{ url }}"
-  {% endif %}
->
-  {{ image | image_url: width: width, height: height, crop: crop | image_tag }}
-</{{ wrapper }}>
+{% if image != blank %}
+  <{{ wrapper }}
+    class="image {{ class }}"
+    {% if url %}
+      href="{{ url }}"
+    {% endif %}
+  >
+    {{ image | image_url: width: width, height: height, crop: crop | image_tag }}
+  </{{ wrapper }}>
+{% endif %}
 
 {% stylesheet %}
   .image {

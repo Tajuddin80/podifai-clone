@@ -1,201 +1,590 @@
 {% comment %}
   Podifai Product Customizer Snippet
   Supports:
-  1. Real-time product variant image sync (updates canvas background when size/color changes).
-  2. Dynamic Character & Alphabet Patch image bundles per category (renders actual patch images).
-  3. Konva.js canvas drag, resize, rotate, and positioning engine.
+  1. Single Unified Block Architecture: Category uploads, default category toggles, thread colors, and customizer text/pricing settings.
+  2. Zero-Backend Companion Addon Surcharge Engine: Automatically bundles patch & embroidery fees into Shopify Checkout via /cart/add.js.
+  3. Live Dynamic Price Recalculation: Base price updates in real-time as patches & texts are chosen.
+  4. Customizable Text Labels in Theme Customizer: Patch sublabel, embroidery heading, text field labels, and price amounts.
+  5. Multi-Text Embroidery System with responsive normalized canvas locking.
 {% endcomment %}
 
+{% assign customizer_block = block | default: section.blocks | where: "type", "podifai-customizer" | first %}
+{% assign custom_settings = customizer_block.settings %}
+{% assign currency_symbol = custom_settings.currency_symbol | default: "RM" %}
+
+{% assign patch_addon_handle = custom_settings.patch_addon_product.handle | default: custom_settings.patch_addon_product %}
+{% assign patch_addon_prod = all_products[patch_addon_handle] | default: custom_settings.patch_addon_product %}
+{% assign patch_addon_variant = patch_addon_prod.selected_or_first_available_variant | default: patch_addon_prod.variants.first %}
+{% assign patch_addon_variant_id = patch_addon_variant.id | default: custom_settings.patch_addon_variant_id %}
+{% assign patch_unit_price = patch_addon_prod.price | money_without_currency | default: custom_settings.patch_unit_price | default: "6.00" %}
+{% assign patch_label_text = custom_settings.patch_label_text | default: "Choose your patches:" %}
+
+{% assign embroidery_addon_handle = custom_settings.embroidery_addon_product.handle | default: custom_settings.embroidery_addon_product %}
+{% assign embroidery_addon_prod = all_products[embroidery_addon_handle] | default: custom_settings.embroidery_addon_product %}
+{% assign embroidery_addon_variant = embroidery_addon_prod.selected_or_first_available_variant | default: embroidery_addon_prod.variants.first %}
+{% assign embroidery_addon_variant_id = embroidery_addon_variant.id | default: custom_settings.embroidery_addon_variant_id %}
+{% assign embroidery_unit_price = embroidery_addon_prod.price | money_without_currency | default: custom_settings.embroidery_unit_price | default: "20.00" %}
+{% assign embroidery_heading_text = custom_settings.embroidery_heading_text | default: "4. Select Embroidery (optional)" %}
+{% assign text_input_label_text = custom_settings.text_input_label_text | default: "Enter Text (Up to 10 characters):" %}
+
+{% assign show_default_char = custom_settings.show_default_char_categories %}
+{% if show_default_char == nil %}
+  {% assign show_default_char = true %}
+{% endif %}
+
+{% assign show_default_alpha = custom_settings.show_default_alpha_categories %}
+{% if show_default_alpha == nil %}
+  {% assign show_default_alpha = true %}
+{% endif %}
+
 <div class="podifai-customizer">
+  <!-- Config Bridge for JavaScript -->
+  <div
+    id="podifai-customizer-config"
+    data-enable-addon="{{ custom_settings.enable_addon_surcharges }}"
+    data-currency-symbol="{{ currency_symbol }}"
+    data-patch-price="{{ patch_unit_price }}"
+    data-patch-addon-variant="{{ patch_addon_variant_id }}"
+    data-embroidery-price="{{ embroidery_unit_price }}"
+    data-embroidery-addon-variant="{{ embroidery_addon_variant_id }}"
+    data-cloud-name="{{ custom_settings.cloudinary_cloud_name | escape }}"
+    data-upload-preset="{{ custom_settings.cloudinary_upload_preset | escape }}"
+    style="display: none;"
+  ></div>
+
   <!-- Canvas Overlay Teleport Anchor / Wrapper -->
   <div id="podifai-canvas-wrapper" class="podifai-canvas-wrapper">
     <div id="podifai-konva-container" class="podifai-konva-container"></div>
   </div>
 
-  <div class="podifai-customizer__container">
-    <!-- Section 1: Character Patches -->
-    <div class="podifai-section">
-      <div class="podifai-section__header">
-        <h3 class="podifai-section__title">
-          <span>3. Choose your patches (optional) (+{{ block.settings.patch_price | default: 'RM6.00' }} each)</span>
-          <span class="podifai-section__subtitle">(Select up to 3)</span>
-        </h3>
-      </div>
+  <!-- Selected Patches Persistent Summary Bar -->
+  <div class="podifai-active-summary" id="podifai-active-summary" style="display: none;">
+    <div class="podifai-summary-header">
+      <span class="podifai-summary-title">Selected Patches (<span id="podifai-summary-count">0</span>):</span>
+    </div>
+    <div class="podifai-summary-tags" id="podifai-summary-tags">
+      <!-- Active patch tags dynamically inserted here -->
+    </div>
+  </div>
 
-      <div class="podifai-accordion active">
+  <div class="podifai-customizer__container">
+    <!-- Section 3: Choose your patches -->
+    <div class="podifai-section">
+      <!-- Accordion 1: Character Patches with Category Filters (Image 2) -->
+      <div class="podifai-accordion active" id="podifai-char-accordion">
         <div class="podifai-accordion__trigger">
           <span class="podifai-accordion__label">Character patches</span>
-          <span class="podifai-accordion__tag">Category 1</span>
-          <span class="podifai-accordion__icon">+</span>
+          <span class="podifai-accordion__tag" id="podifai-active-char-cat-label">Category 1</span>
+          <span class="podifai-accordion__icon">-</span>
         </div>
         <div class="podifai-accordion__content">
+          <!-- Character Category Filter Pills -->
+          <div class="podifai-pill-filters" id="podifai-char-categories">
+            {% assign char_category_blocks = section.blocks | where: "type", "character_category" %}
+            {% assign has_custom_char_cats = false %}
+
+            <!-- Check if Custom Character Categories are enabled in Unified Block -->
+            {% if custom_settings.enable_char_cat_1 and custom_settings.char_cat_1_title != blank %}
+              {% assign has_custom_char_cats = true %}
+              <button
+                type="button"
+                class="podifai-pill-btn active"
+                data-char-cat="custom-char-1"
+                data-label="{{ custom_settings.char_cat_1_title | escape }}"
+              >
+                {{ custom_settings.char_cat_1_title }}
+              </button>
+            {% endif %}
+
+            {% if custom_settings.enable_char_cat_2 and custom_settings.char_cat_2_title != blank %}
+              {% assign has_custom_char_cats = true %}
+              <button
+                type="button"
+                class="podifai-pill-btn {% unless custom_settings.enable_char_cat_1 %}active{% endunless %}"
+                data-char-cat="custom-char-2"
+                data-label="{{ custom_settings.char_cat_2_title | escape }}"
+              >
+                {{ custom_settings.char_cat_2_title }}
+              </button>
+            {% endif %}
+
+            <!-- Check if Custom Category Blocks are added -->
+            {% if char_category_blocks.size > 0 %}
+              {% for cb in char_category_blocks %}
+                {% assign has_custom_char_cats = true %}
+                {% assign cat_id = cb.settings.cat_id | default: cb.id %}
+                <button
+                  type="button"
+                  class="podifai-pill-btn {% if forloop.first and has_custom_char_cats == false %}active{% endif %}"
+                  data-char-cat="{{ cat_id }}"
+                  data-label="{{ cb.settings.title | escape }}"
+                  {{ cb.shopify_attributes }}
+                >
+                  {{ cb.settings.title }}
+                </button>
+              {% endfor %}
+            {% endif %}
+
+            <!-- Default Categories (Category 1 and Category 2) ONLY shown if show_default_char is true AND NO custom categories added -->
+            {% if show_default_char and has_custom_char_cats == false %}
+              <button type="button" class="podifai-pill-btn active" data-char-cat="cat-1" data-label="Category 1">Category 1</button>
+              <button type="button" class="podifai-pill-btn" data-char-cat="cat-2" data-label="Category 2">Category 2</button>
+            {% endif %}
+          </div>
+
+          <div class="podifai-sublabel" id="podifai-char-sublabel">{{ patch_label_text }} <span id="podifai-char-selected-count">0</span> (+{{ currency_symbol }}{{ patch_unit_price }} each)</div>
+
+          <!-- Character Patches Grid -->
           <div class="podifai-patch-grid" id="podifai-character-patches">
+            <!-- Custom Character Category 1 Patches -->
+            {% if custom_settings.enable_char_cat_1 %}
+              {% for i in (1..10) %}
+                {% assign img_key = 'char_cat_1_img_' | append: i %}
+                {% if custom_settings[img_key] != blank %}
+                  {% assign img_src = custom_settings[img_key] | image_url: width: 200 %}
+                  <button
+                    type="button"
+                    class="podifai-patch-item"
+                    data-char-category="custom-char-1"
+                    data-patch-id="char-custom-1-{{ i }}"
+                    data-patch-type="character"
+                    data-patch-name="{{ custom_settings.char_cat_1_title }} #{{ i }}"
+                    data-patch-img="{{ img_src }}"
+                  >
+                    <img src="{{ img_src }}" alt="Patch {{ i }}" loading="lazy" width="48" height="48">
+                    <span class="podifai-patch-badge"></span>
+                  </button>
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+
+            <!-- Custom Character Category 2 Patches -->
+            {% if custom_settings.enable_char_cat_2 %}
+              {% for i in (1..10) %}
+                {% assign img_key = 'char_cat_2_img_' | append: i %}
+                {% if custom_settings[img_key] != blank %}
+                  {% assign img_src = custom_settings[img_key] | image_url: width: 200 %}
+                  <button
+                    type="button"
+                    class="podifai-patch-item"
+                    data-char-category="custom-char-2"
+                    data-patch-id="char-custom-2-{{ i }}"
+                    data-patch-type="character"
+                    data-patch-name="{{ custom_settings.char_cat_2_title }} #{{ i }}"
+                    data-patch-img="{{ img_src }}"
+                  >
+                    <img src="{{ img_src }}" alt="Patch {{ i }}" loading="lazy" width="48" height="48">
+                    <span class="podifai-patch-badge"></span>
+                  </button>
+                {% endif %}
+              {% endfor %}
+            {% endif %}
+
+            <!-- Character Category Blocks (if added) -->
+            {% if char_category_blocks.size > 0 %}
+              {% for cb in char_category_blocks %}
+                {% assign cat_id = cb.settings.cat_id | default: cb.id %}
+                {% for i in (1..10) %}
+                  {% assign img_key = 'img_' | append: i %}
+                  {% if cb.settings[img_key] != blank %}
+                    {% assign img_src = cb.settings[img_key] | image_url: width: 200 %}
+                    <button
+                      type="button"
+                      class="podifai-patch-item"
+                      data-char-category="{{ cat_id }}"
+                      data-patch-id="char-{{ cb.id }}-{{ i }}"
+                      data-patch-type="character"
+                      data-patch-name="{{ cb.settings.title }} #{{ i }}"
+                      data-patch-img="{{ img_src }}"
+                    >
+                      <img src="{{ img_src }}" alt="Patch {{ i }}" loading="lazy" width="48" height="48">
+                      <span class="podifai-patch-badge"></span>
+                    </button>
+                  {% endif %}
+                {% endfor %}
+              {% endfor %}
+            {% endif %}
+
+            <!-- Built-in Default Category 1 & 2 Patches ONLY shown if show_default_char is true AND NO custom categories added -->
+            {% if show_default_char and has_custom_char_cats == false %}
             <button
               type="button"
               class="podifai-patch-item"
+              data-char-category="cat-2"
+              data-patch-id="char-duck"
+              data-patch-type="character"
+              data-patch-name="Duck Patch"
+              data-patch-img="https://api.iconify.design/twemoji:duck.svg"
+            >
+              <img src="https://api.iconify.design/twemoji:duck.svg" alt="Duck" loading="lazy" width="48" height="48">
+              <span class="podifai-patch-badge"></span>
+            </button>
+            <button
+              type="button"
+              class="podifai-patch-item"
+              data-char-category="cat-2"
+              data-patch-id="char-bunny"
+              data-patch-type="character"
+              data-patch-name="Bunny Patch"
+              data-patch-img="https://api.iconify.design/twemoji:rabbit-face.svg"
+            >
+              <img src="https://api.iconify.design/twemoji:rabbit-face.svg" alt="Bunny" loading="lazy" width="48" height="48">
+              <span class="podifai-patch-badge"></span>
+            </button>
+            <button
+              type="button"
+              class="podifai-patch-item"
+              data-char-category="cat-2"
+              data-patch-id="char-strawberry"
+              data-patch-type="character"
+              data-patch-name="Strawberry Patch"
+              data-patch-img="https://api.iconify.design/twemoji:strawberry.svg"
+            >
+              <img src="https://api.iconify.design/twemoji:strawberry.svg" alt="Strawberry" loading="lazy" width="48" height="48">
+              <span class="podifai-patch-badge"></span>
+            </button>
+            <button
+              type="button"
+              class="podifai-patch-item"
+              data-char-category="cat-2"
+              data-patch-id="char-bear"
+              data-patch-type="character"
+              data-patch-name="Bear Patch"
+              data-patch-img="https://api.iconify.design/twemoji:bear.svg"
+            >
+              <img src="https://api.iconify.design/twemoji:bear.svg" alt="Bear" loading="lazy" width="48" height="48">
+              <span class="podifai-patch-badge"></span>
+            </button>
+
+            <!-- Category 1 Default Patches -->
+            <button
+              type="button"
+              class="podifai-patch-item"
+              data-char-category="cat-1"
+              data-patch-id="char-patty-star"
+              data-patch-type="character"
+              data-patch-name="Patrick Star"
+              data-patch-img="https://api.iconify.design/twemoji:star.svg"
+            >
+              <img src="https://api.iconify.design/twemoji:star.svg" alt="Patrick Star" loading="lazy" width="48" height="48">
+              <span class="podifai-patch-badge"></span>
+            </button>
+            <button
+              type="button"
+              class="podifai-patch-item"
+              data-char-category="cat-1"
               data-patch-id="char-spongebob-big"
               data-patch-type="character"
               data-patch-name="Spongebob Big"
               data-patch-img="https://api.iconify.design/twemoji:sponge.svg"
             >
-              <img src="https://api.iconify.design/twemoji:sponge.svg" alt="Patch 1" loading="lazy" width="40" height="40">
+              <img src="https://api.iconify.design/twemoji:sponge.svg" alt="Spongebob" loading="lazy" width="48" height="48">
               <span class="podifai-patch-badge"></span>
             </button>
             <button
               type="button"
               class="podifai-patch-item"
+              data-char-category="cat-1"
               data-patch-id="char-patty"
               data-patch-type="character"
-              data-patch-name="Patty"
+              data-patch-name="Patty Burger"
               data-patch-img="https://api.iconify.design/twemoji:hamburger.svg"
             >
-              <img src="https://api.iconify.design/twemoji:hamburger.svg" alt="Patch 2" loading="lazy" width="40" height="40">
+              <img src="https://api.iconify.design/twemoji:hamburger.svg" alt="Patty" loading="lazy" width="48" height="48">
               <span class="podifai-patch-badge"></span>
             </button>
             <button
               type="button"
               class="podifai-patch-item"
-              data-patch-id="char-spongebob-small"
-              data-patch-type="character"
-              data-patch-name="Spongebob Small"
-              data-patch-img="https://api.iconify.design/twemoji:smiling-face.svg"
-            >
-              <img src="https://api.iconify.design/twemoji:smiling-face.svg" alt="Patch 3" loading="lazy" width="40" height="40">
-              <span class="podifai-patch-badge"></span>
-            </button>
-            <button
-              type="button"
-              class="podifai-patch-item"
-              data-patch-id="char-starfish"
-              data-patch-type="character"
-              data-patch-name="Starfish"
-              data-patch-img="https://api.iconify.design/twemoji:star.svg"
-            >
-              <img src="https://api.iconify.design/twemoji:star.svg" alt="Patch 4" loading="lazy" width="40" height="40">
-              <span class="podifai-patch-badge"></span>
-            </button>
-            <button
-              type="button"
-              class="podifai-patch-item"
+              data-char-category="cat-1"
               data-patch-id="char-crab"
               data-patch-type="character"
-              data-patch-name="Crab"
+              data-patch-name="Mr Krabs"
               data-patch-img="https://api.iconify.design/twemoji:crab.svg"
             >
-              <img src="https://api.iconify.design/twemoji:crab.svg" alt="Patch 5" loading="lazy" width="40" height="40">
+              <img src="https://api.iconify.design/twemoji:crab.svg" alt="Crab" loading="lazy" width="48" height="48">
               <span class="podifai-patch-badge"></span>
             </button>
+            <button
+              type="button"
+              class="podifai-patch-item"
+              data-char-category="cat-1"
+              data-patch-id="char-gary"
+              data-patch-type="character"
+              data-patch-name="Gary"
+              data-patch-img="https://api.iconify.design/twemoji:snail.svg"
+            >
+              <img src="https://api.iconify.design/twemoji:snail.svg" alt="Gary" loading="lazy" width="48" height="48">
+              <span class="podifai-patch-badge"></span>
+            </button>
+            {% endif %}
           </div>
         </div>
       </div>
 
-      <!-- Section 2: Alphabet Patches (Dynamic Category Bundles with Patch Images) -->
-      <div class="podifai-accordion">
+      <!-- Accordion 2: Alphabet Patches with Category-wise 26 Image Uploads (Image 2) -->
+      <div class="podifai-accordion" id="podifai-alphabet-accordion">
         <div class="podifai-accordion__trigger">
           <span class="podifai-accordion__label">Alphabet patches</span>
-          <span class="podifai-accordion__tag" id="podifai-active-category-label">Mix color letters</span>
+          <span class="podifai-accordion__tag" id="podifai-active-category-label">Please select...</span>
           <span class="podifai-accordion__icon">+</span>
         </div>
         <div class="podifai-accordion__content">
-          <!-- Category Filter Pills -->
+          <!-- Alphabet Category Filter Pills -->
           <div class="podifai-pill-filters" id="podifai-alphabet-categories">
-            <button type="button" class="podifai-pill-btn" data-cat="black-cap" data-label="Black capital letters">Black capital letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="blue-cap" data-label="Blue capital letters">Blue capital letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="pink-cap" data-label="Pink capital letters">Pink capital letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="yellow-cap" data-label="Yellow capital letters">Yellow capital letters</button>
-            <button type="button" class="podifai-pill-btn active" data-cat="mix-color" data-label="Mix color letters">Mix color letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="pink-small" data-label="Pink small letters">Pink small letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="white-small" data-label="White small letters">White small letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="blue-small" data-label="Blue small letters">Blue small letters</button>
-            <button type="button" class="podifai-pill-btn" data-cat="blue-glitter" data-label="Blue Glitter">Blue Glitter</button>
-            <button type="button" class="podifai-pill-btn" data-cat="pink-glitter" data-label="Pink Glitter">Pink Glitter</button>
-            <button type="button" class="podifai-pill-btn" data-cat="white-glitter" data-label="White Glitter">White Glitter</button>
-            <button type="button" class="podifai-pill-btn" data-cat="yellow-glitter" data-label="Yellow Glitter">Yellow Glitter</button>
-          </div>
+            {% assign alphabet_blocks = section.blocks | where: "type", "alphabet_category" %}
+            {% assign has_custom_alpha_cats = false %}
 
-          <!-- Alphabet Letters Patch Grid -->
-          <div class="podifai-alphabet-grid" id="podifai-alphabet-grid">
-            {% assign alphabet = "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z" | split: "," %}
-            {% for letter in alphabet %}
+            <!-- Custom Alphabet Category 1 (from Unified Block) -->
+            {% if custom_settings.enable_alpha_cat_1 and custom_settings.alpha_cat_1_title != blank %}
+              {% assign has_custom_alpha_cats = true %}
               <button
                 type="button"
-                class="podifai-letter-item"
-                data-letter="{{ letter }}"
+                class="podifai-pill-btn active"
+                data-cat="custom-alpha-1"
+                data-label="{{ custom_settings.alpha_cat_1_title | escape }}"
               >
-                <div class="podifai-letter-wrapper">
-                  <span class="podifai-letter-char podifai-letter-style--mix">{{ letter }}</span>
-                  <img src="" alt="{{ letter }}" class="podifai-letter-img hidden" loading="lazy">
-                </div>
-                <span class="podifai-patch-badge"></span>
+                {{ custom_settings.alpha_cat_1_title }}
               </button>
-            {% endfor %}
+            {% endif %}
+
+            <!-- Custom Alphabet Category 2 (from Unified Block) -->
+            {% if custom_settings.enable_alpha_cat_2 and custom_settings.alpha_cat_2_title != blank %}
+              {% assign has_custom_alpha_cats = true %}
+              <button
+                type="button"
+                class="podifai-pill-btn {% unless custom_settings.enable_alpha_cat_1 %}active{% endunless %}"
+                data-cat="custom-alpha-2"
+                data-label="{{ custom_settings.alpha_cat_2_title | escape }}"
+              >
+                {{ custom_settings.alpha_cat_2_title }}
+              </button>
+            {% endif %}
+
+            <!-- Alphabet Category Blocks (if added separately) -->
+            {% if alphabet_blocks.size > 0 %}
+              {% for ablock in alphabet_blocks %}
+                {% assign has_custom_alpha_cats = true %}
+                {% assign cat_id = ablock.settings.cat_id | default: ablock.id %}
+                <button
+                  type="button"
+                  class="podifai-pill-btn {% if forloop.first and has_custom_alpha_cats == false %}active{% endif %}"
+                  data-cat="{{ cat_id }}"
+                  data-label="{{ ablock.settings.title | escape }}"
+                  {{ ablock.shopify_attributes }}
+                >
+                  {{ ablock.settings.title }}
+                </button>
+              {% endfor %}
+            {% endif %}
+
+            <!-- Built-in Default Alphabet Categories ONLY shown if show_default_alpha is true AND NO custom categories added -->
+            {% if show_default_alpha and has_custom_alpha_cats == false %}
+              <button type="button" class="podifai-pill-btn active" data-cat="black-cap" data-label="Black capital letters">Black capital letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="blue-cap" data-label="Blue capital letters">Blue capital letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="pink-cap" data-label="Pink capital letters">Pink capital letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="yellow-cap" data-label="Yellow capital letters">Yellow capital letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="mix-color" data-label="Mix color letters">Mix color letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="mix-capital" data-label="Mix colours capital letters">Mix colours capital letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="pink-small" data-label="Pink small letters">Pink small letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="white-small" data-label="White small letters">White small letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="blue-small" data-label="Blue small letters">Blue small letters</button>
+              <button type="button" class="podifai-pill-btn" data-cat="blue-glitter" data-label="Blue Glitter">Blue Glitter</button>
+              <button type="button" class="podifai-pill-btn" data-cat="pink-glitter" data-label="Pink Glitter">Pink Glitter</button>
+              <button type="button" class="podifai-pill-btn" data-cat="white-glitter" data-label="White Glitter">White Glitter</button>
+              <button type="button" class="podifai-pill-btn" data-cat="yellow-glitter" data-label="Yellow Glitter">Yellow Glitter</button>
+            {% endif %}
+          </div>
+
+          <div class="podifai-sublabel">Please select...</div>
+
+          <!-- Alphabet Letters Patch Grid (Category-Wise 26 Letter Items) -->
+          <div class="podifai-alphabet-grid" id="podifai-alphabet-grid">
+            {% assign alphabet = "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z" | split: "," %}
+
+            <!-- Custom Alphabet Category 1 Letters -->
+            {% if custom_settings.enable_alpha_cat_1 %}
+              {% for letter in alphabet %}
+                {% assign img_key = 'alpha_cat_1_img_' | append: letter %}
+                {% assign custom_img = custom_settings[img_key] %}
+                <button
+                  type="button"
+                  class="podifai-letter-item"
+                  data-letter-category="custom-alpha-1"
+                  data-letter-cat-label="{{ custom_settings.alpha_cat_1_title | escape }}"
+                  data-letter="{{ letter }}"
+                  {% if custom_img != blank %}
+                    data-custom-img="{{ custom_img | image_url: width: 200 }}"
+                  {% endif %}
+                >
+                  <div class="podifai-letter-wrapper">
+                    <img
+                      src="{% if custom_img != blank %}{{ custom_img | image_url: width: 200 }}{% endif %}"
+                      alt="{{ letter }}"
+                      class="podifai-letter-img"
+                      loading="lazy"
+                    >
+                  </div>
+                  <span class="podifai-patch-badge"></span>
+                </button>
+              {% endfor %}
+            {% endif %}
+
+            <!-- Custom Alphabet Category 2 Letters -->
+            {% if custom_settings.enable_alpha_cat_2 %}
+              {% for letter in alphabet %}
+                {% assign img_key = 'alpha_cat_2_img_' | append: letter %}
+                {% assign custom_img = custom_settings[img_key] %}
+                <button
+                  type="button"
+                  class="podifai-letter-item"
+                  data-letter-category="custom-alpha-2"
+                  data-letter-cat-label="{{ custom_settings.alpha_cat_2_title | escape }}"
+                  data-letter="{{ letter }}"
+                  {% if custom_img != blank %}
+                    data-custom-img="{{ custom_img | image_url: width: 200 }}"
+                  {% endif %}
+                >
+                  <div class="podifai-letter-wrapper">
+                    <img
+                      src="{% if custom_img != blank %}{{ custom_img | image_url: width: 200 }}{% endif %}"
+                      alt="{{ letter }}"
+                      class="podifai-letter-img"
+                      loading="lazy"
+                    >
+                  </div>
+                  <span class="podifai-patch-badge"></span>
+                </button>
+              {% endfor %}
+            {% endif %}
+
+            <!-- Alphabet Category Blocks Letters (if added separately) -->
+            {% if alphabet_blocks.size > 0 %}
+              {% for ablock in alphabet_blocks %}
+                {% assign cat_id = ablock.settings.cat_id | default: ablock.id %}
+                {% for letter in alphabet %}
+                  {% assign img_key = 'img_' | append: letter %}
+                  {% assign custom_img = ablock.settings[img_key] %}
+                  <button
+                    type="button"
+                    class="podifai-letter-item"
+                    data-letter-category="{{ cat_id }}"
+                    data-letter-cat-label="{{ ablock.settings.title | escape }}"
+                    data-letter="{{ letter }}"
+                    {% if custom_img != blank %}
+                      data-custom-img="{{ custom_img | image_url: width: 200 }}"
+                    {% endif %}
+                  >
+                    <div class="podifai-letter-wrapper">
+                      <img
+                        src="{% if custom_img != blank %}{{ custom_img | image_url: width: 200 }}{% endif %}"
+                        alt="{{ letter }}"
+                        class="podifai-letter-img"
+                        loading="lazy"
+                      >
+                    </div>
+                    <span class="podifai-patch-badge"></span>
+                  </button>
+                {% endfor %}
+              {% endfor %}
+            {% endif %}
+
+            <!-- Default Grid Letters ONLY shown if show_default_alpha is true AND NO custom categories added -->
+            {% if show_default_alpha and has_custom_alpha_cats == false %}
+              {% for letter in alphabet %}
+                <button
+                  type="button"
+                  class="podifai-letter-item"
+                  data-letter="{{ letter }}"
+                >
+                  <div class="podifai-letter-wrapper">
+                    <img src="" alt="{{ letter }}" class="podifai-letter-img" loading="lazy">
+                  </div>
+                  <span class="podifai-patch-badge"></span>
+                </button>
+              {% endfor %}
+            {% endif %}
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Section 3: Embroidery Options -->
+    <!-- Section 4: Multi-Text Embroidery Options -->
     <div class="podifai-section">
-      <div class="podifai-section__header">
+      <div class="podifai-section__header podifai-embroidery-header">
         <h3 class="podifai-section__title">
-          4. Select Embroidery (optional) (+{{ block.settings.embroidery_price | default: 'RM20.00' }})
+          <span>{{ embroidery_heading_text }} (+{{ currency_symbol }}{{ embroidery_unit_price }})</span>
         </h3>
+        <span class="podifai-header-tag">header</span>
       </div>
 
       <div class="podifai-embroidery">
-        <!-- Font Style Picker -->
-        <div class="podifai-field-group">
-          <label class="podifai-field-label">Font Style:</label>
-          <div class="podifai-font-picker" id="podifai-font-picker">
-            <button type="button" class="podifai-font-option active" data-font="serif" style="font-family: Georgia, serif;">
-              ABC
-            </button>
-            <button type="button" class="podifai-font-option" data-font="script" style="font-family: 'Brush Script MT', cursive;">
-              ABC
-            </button>
-            <button type="button" class="podifai-font-option" data-font="sans" style="font-family: 'Inter', sans-serif;">
-              ABC
-            </button>
-          </div>
+        <!-- Embroidery Lines Container -->
+        <div id="podifai-embroidery-lines" class="podifai-embroidery-lines">
+          <!-- Dynamic Embroidery Lines Rendered Here -->
         </div>
 
-        <!-- Text Input -->
-        <div class="podifai-field-group">
-          <div class="podifai-field-label-wrapper">
-            <label for="podifai-text-input" class="podifai-field-label">Enter Text (Up to 10 characters):</label>
-            <span class="podifai-char-counter" id="podifai-char-counter">0/10</span>
-          </div>
-          <input
-            type="text"
-            id="podifai-text-input"
-            class="podifai-text-input"
-            maxlength="10"
-            placeholder="Type your custom text..."
-            autocomplete="off"
-          >
-        </div>
-
-        <!-- Thread Color Picker -->
-        <div class="podifai-field-group">
-          <label class="podifai-field-label">Select Thread Colour:</label>
-          <div class="podifai-color-picker" id="podifai-color-picker">
-            <button type="button" class="podifai-color-swatch active" data-color="#FFFFFF" style="background-color: #FFFFFF; border: 1px solid #ddd;" title="White"></button>
-            <button type="button" class="podifai-color-swatch" data-color="#000000" style="background-color: #000000;" title="Black"></button>
-            <button type="button" class="podifai-color-swatch" data-color="#FF2D96" style="background-color: #FF2D96;" title="Pink"></button>
-            <button type="button" class="podifai-color-swatch" data-color="#E88B12" style="background-color: #E88B12;" title="Gold"></button>
-          </div>
-        </div>
+        <!-- Add Another Text Button -->
+        <button type="button" id="podifai-add-text-btn" class="podifai-add-text-btn">
+          <span>+ Add Another Text</span>
+        </button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Load Konva.js from CDN -->
-<script src="https://cdn.jsdelivr.net/npm/konva@9.3.18/konva.min.js" defer></script>
+<!-- Reusable Thread Color Options Definition for Dynamic Injection -->
+<div id="podifai-thread-options-source" style="display: none;">
+  {% assign thread_color_blocks = section.blocks | where: "type", "thread_color" %}
+  {% assign has_custom_threads = false %}
+
+  <!-- Custom Threads from Unified Block Settings -->
+  {% for i in (1..8) %}
+    {% assign enable_key = 'enable_thread_' | append: i %}
+    {% assign name_key = 'thread_' | append: i | append: '_name' %}
+    {% assign color_key = 'thread_' | append: i | append: '_color' %}
+    {% if custom_settings[enable_key] %}
+      {% assign has_custom_threads = true %}
+      <button
+        type="button"
+        class="podifai-color-swatch"
+        data-color="{{ custom_settings[color_key] }}"
+        style="background-color: {{ custom_settings[color_key] }};"
+        title="{{ custom_settings[name_key] | escape }}"
+      ></button>
+    {% endif %}
+  {% endfor %}
+
+  <!-- Custom Threads from Separate Blocks (if added) -->
+  {% if thread_color_blocks.size > 0 %}
+    {% for tb in thread_color_blocks %}
+      {% assign has_custom_threads = true %}
+      <button
+        type="button"
+        class="podifai-color-swatch"
+        data-color="{{ tb.settings.color }}"
+        style="background-color: {{ tb.settings.color }};"
+        title="{{ tb.settings.color_name | escape }}"
+      ></button>
+    {% endfor %}
+  {% endif %}
+
+  <!-- Default 4 Thread Colors -->
+  {% assign show_default_threads = custom_settings.show_default_thread_colors %}
+  {% if show_default_threads or show_default_threads == nil or has_custom_threads == false %}
+    <button type="button" class="podifai-color-swatch" data-color="#FFFFFF" style="background-color: #FFFFFF;" title="White"></button>
+    <button type="button" class="podifai-color-swatch" data-color="#000000" style="background-color: #000000;" title="Black"></button>
+    <button type="button" class="podifai-color-swatch" data-color="#FF2D96" style="background-color: #FF2D96;" title="Pink"></button>
+    <button type="button" class="podifai-color-swatch" data-color="#FF9800" style="background-color: #FF9800;" title="Orange"></button>
+  {% endif %}
+</div>
+
+<!-- Load Konva.js -->
+<script src="{{ 'konva.min.js' | asset_url }}" defer></script>
 
 <style>
   .podifai-customizer {
-    margin: 1.5rem 0;
+    margin: 1.25rem 0;
     font-family: inherit;
     color: #1a1a1a;
   }
@@ -217,35 +606,107 @@
     pointer-events: auto;
   }
 
-  .podifai-section {
-    margin-bottom: 1.5rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid #eaeaea;
+  /* Summary Bar for Selected Patches */
+  .podifai-active-summary {
+    background: #f0fdf4;
+    border: 1px solid var(--podifai-green);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
   }
 
-  .podifai-section__title {
-    font-size: 0.95rem;
+  .podifai-summary-header {
+    margin-bottom: 8px;
+  }
+
+  .podifai-summary-title {
+    font-size: 0.85rem;
     font-weight: 600;
-    color: #2e6b45;
-    margin: 0 0 0.75rem 0;
+    color: var(--podifai-green);
+  }
+
+  .podifai-summary-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .podifai-summary-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #ffffff;
+    border: 1px solid var(--podifai-green);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #1a1a1a;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+
+  .podifai-summary-tag img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+  }
+
+  .podifai-summary-remove {
+    background: none;
+    border: none;
+    color: #888;
+    cursor: pointer;
+    font-weight: bold;
+    padding: 0 2px;
+    line-height: 1;
+    font-size: 0.9rem;
+  }
+
+  .podifai-summary-remove:hover {
+    color: #e63946;
+  }
+
+  .podifai-section {
+    margin-bottom: 1.5rem;
+  }
+
+  .podifai-section__header {
+    margin-bottom: 0.75rem;
+  }
+
+  .podifai-embroidery-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
 
-  .podifai-section__subtitle {
-    font-size: 0.85rem;
-    color: #666;
-    font-weight: 400;
+  .podifai-header-tag {
+    font-size: 0.75rem;
+    color: var(--podifai-green);
+    text-decoration: underline;
+    cursor: pointer;
   }
 
-  /* Accordions */
+  .podifai-section__title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--podifai-green);
+    margin: 0;
+  }
+
+  .podifai-sublabel {
+    font-size: 0.78rem;
+    color: var(--podifai-green);
+    margin: 8px 0 12px 0;
+  }
+
+  /* Accordions with Green Theme */
   .podifai-accordion {
-    border: 1px solid #e2e8f0;
+    border: 1px solid #d1fae5;
+    background: #f0fdf4;
     border-radius: 8px;
     margin-bottom: 0.75rem;
     overflow: hidden;
-    background: #ffffff;
   }
 
   .podifai-accordion__trigger {
@@ -253,134 +714,98 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.75rem 1rem;
-    background: #f8fafc;
     cursor: pointer;
     user-select: none;
+    background: #f0fdf4;
+  }
+
+  .podifai-accordion__label {
     font-size: 0.9rem;
-    font-weight: 500;
+    font-weight: 600;
+    color: var(--podifai-green);
   }
 
   .podifai-accordion__tag {
     font-size: 0.75rem;
-    color: #2e6b45;
-    background: #e6f4ea;
-    padding: 2px 8px;
-    border-radius: 12px;
+    color: var(--podifai-green);
+    margin-left: auto;
+    margin-right: 0.75rem;
+  }
+
+  .podifai-accordion__icon {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--podifai-green);
   }
 
   .podifai-accordion__content {
-    padding: 1rem;
     display: none;
+    padding: 0.75rem 1rem 1rem 1rem;
+    background: #ffffff;
+    border-top: 1px solid #d1fae5;
   }
 
   .podifai-accordion.active .podifai-accordion__content {
     display: block;
   }
 
-  .podifai-accordion.active .podifai-accordion__icon {
-    transform: rotate(45deg);
-  }
-
-  /* Patches Grid */
+  /* Patch Grids */
   .podifai-patch-grid {
     display: flex;
-    gap: 0.75rem;
+    gap: 12px;
     flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .podifai-alphabet-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
   }
 
   .podifai-patch-item {
     position: relative;
-    width: 56px;
-    height: 56px;
-    border: 2px solid #e2e8f0;
-    border-radius: 8px;
+    width: 52px;
+    height: 52px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
     background: #fff;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 4px;
     transition: all 0.2s ease;
-    padding: 4px;
-  }
-
-  .podifai-patch-item:hover {
-    border-color: #2e6b45;
-  }
-
-  .podifai-patch-item.active {
-    border-color: #2e6b45;
-    box-shadow: 0 0 0 2px rgba(46, 107, 69, 0.2);
-  }
-
-  .podifai-patch-badge {
-    position: absolute;
-    bottom: -4px;
-    right: -4px;
-    width: 18px;
-    height: 18px;
-    background: #2e6b45;
-    color: #fff;
-    font-size: 0.7rem;
-    font-weight: bold;
-    border-radius: 50%;
-    display: none;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .podifai-patch-item.active .podifai-patch-badge,
-  .podifai-letter-item.active .podifai-patch-badge {
-    display: flex;
-  }
-
-  /* Pill Filter Buttons */
-  .podifai-pill-filters {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
-  }
-
-  .podifai-pill-btn {
-    font-size: 0.75rem;
-    padding: 4px 10px;
-    border-radius: 16px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    cursor: pointer;
-    color: #334155;
-    transition: all 0.15s ease;
-  }
-
-  .podifai-pill-btn.active,
-  .podifai-pill-btn:hover {
-    background: #2e6b45;
-    color: #ffffff;
-    border-color: #2e6b45;
-  }
-
-  /* Alphabet Grid */
-  .podifai-alphabet-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-    gap: 0.5rem;
-    max-height: 260px;
-    overflow-y: auto;
-    padding: 4px;
   }
 
   .podifai-letter-item {
     position: relative;
-    height: 52px;
-    border: 2px solid #e2e8f0;
-    border-radius: 8px;
-    background: #ffffff;
+    aspect-ratio: 1;
+    border: 1px solid #f3f4f6;
+    border-radius: 6px;
+    background: #fff;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.15s ease;
-    padding: 4px;
+    padding: 6px;
+    transition: all 0.2s ease;
+  }
+
+  .podifai-patch-item.hidden,
+  .podifai-letter-item.hidden {
+    display: none !important;
+  }
+
+  .podifai-patch-item:hover,
+  .podifai-letter-item:hover {
+    border-color: var(--podifai-green);
+  }
+
+  .podifai-patch-item.active,
+  .podifai-letter-item.active {
+    border-color: var(--podifai-green);
+    border-width: 2px;
   }
 
   .podifai-letter-wrapper {
@@ -397,107 +822,575 @@
     object-fit: contain;
   }
 
-  .podifai-letter-img.hidden {
-    display: none;
+  /* Numbered Badge in Green Circle */
+  .podifai-patch-badge {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--podifai-green);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
   }
 
-  .podifai-letter-char {
-    font-size: 1.25rem;
-    font-weight: 700;
+  .podifai-patch-item.active .podifai-patch-badge,
+  .podifai-letter-item.active .podifai-patch-badge {
+    opacity: 1;
   }
 
-  /* Letter Category Styles */
-  .podifai-letter-style--mix {
-    background: linear-gradient(45deg, #e11d48, #d97706, #2563eb);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+  /* Category Filter Pills */
+  .podifai-pill-filters {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
   }
 
-  .podifai-letter-style--black-cap { color: #000000; text-transform: uppercase; }
-  .podifai-letter-style--blue-cap { color: #1d4ed8; text-transform: uppercase; }
-  .podifai-letter-style--pink-cap { color: #db2777; text-transform: uppercase; }
-  .podifai-letter-style--yellow-cap { color: #eab308; text-transform: uppercase; }
-  .podifai-letter-style--pink-small { color: #db2777; text-transform: lowercase; }
-  .podifai-letter-style--white-small { color: #ffffff; -webkit-text-stroke: 1px #000000; text-transform: lowercase; }
-  .podifai-letter-style--blue-small { color: #1d4ed8; text-transform: lowercase; }
-  .podifai-letter-style--blue-glitter { color: #2563eb; text-shadow: 0 0 3px rgba(37, 99, 235, 0.6); text-transform: uppercase; }
-  .podifai-letter-style--pink-glitter { color: #ec4899; text-shadow: 0 0 3px rgba(236, 72, 153, 0.6); text-transform: uppercase; }
-  .podifai-letter-style--white-glitter { color: #f8fafc; -webkit-text-stroke: 1px #94a3b8; text-shadow: 0 0 3px rgba(148, 163, 184, 0.6); text-transform: uppercase; }
-  .podifai-letter-style--yellow-glitter { color: #facc15; text-shadow: 0 0 3px rgba(250, 204, 21, 0.6); text-transform: uppercase; }
-
-  .podifai-letter-item.active {
-    border-color: #2e6b45;
-    box-shadow: 0 0 0 2px rgba(46, 107, 69, 0.2);
+  .podifai-pill-btn {
+    white-space: nowrap;
+    font-size: 0.75rem;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--podifai-green);
+    background: #ffffff;
+    color: var(--podifai-green);
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s ease;
   }
 
-  /* Embroidery Controls */
-  .podifai-field-group { margin-bottom: 1rem; }
-  .podifai-field-label-wrapper { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; }
-  .podifai-field-label { font-size: 0.85rem; font-weight: 600; color: #2e6b45; display: block; margin-bottom: 0.35rem; }
-  .podifai-char-counter { font-size: 0.75rem; color: #64748b; }
+  .podifai-pill-btn:hover {
+    background: var(--podifai-green-light);
+  }
 
-  .podifai-font-picker { display: flex; gap: 0.5rem; }
+  .podifai-pill-btn.active {
+    background: var(--podifai-green);
+    color: #ffffff;
+    border-color: var(--podifai-green);
+  }
+
+  /* Multi-Text Embroidery Section Styling */
+  .podifai-embroidery {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: #ffffff;
+  }
+
+  .podifai-embroidery-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .podifai-embroidery-card {
+    background: #fdfdfd;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  }
+
+  .podifai-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 8px;
+  }
+
+  .podifai-card-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--podifai-green);
+  }
+
+  .podifai-card-remove {
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+  }
+
+  .podifai-card-remove:hover {
+    color: #ef4444;
+    background: #fee2e2;
+  }
+
+  .podifai-field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .podifai-field-label-wrapper {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .podifai-field-label {
+    font-size: 0.82rem;
+    color: var(--podifai-green);
+    font-weight: 500;
+  }
+
+  .podifai-field-sub {
+    color: var(--podifai-green);
+    font-weight: normal;
+  }
+
+  .podifai-price-add {
+    color: var(--podifai-green);
+    font-weight: 600;
+  }
+
+  .podifai-char-counter {
+    font-size: 0.75rem;
+    color: var(--podifai-green);
+  }
+
+  .podifai-font-picker {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
   .podifai-font-option {
-    flex: 1; height: 44px; border: 2px solid #e2e8f0; border-radius: 8px; background: #fff;
-    font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;
+    background: none;
+    border: none;
+    font-size: 1.35rem;
+    color: var(--podifai-green);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
   }
-  .podifai-font-option.active { border-color: #2e6b45; color: #2e6b45; box-shadow: 0 0 0 2px rgba(46, 107, 69, 0.2); }
+
+  .podifai-font-option.active {
+    background: var(--podifai-green-light);
+    box-shadow: 0 0 0 1px var(--podifai-green);
+  }
 
   .podifai-text-input {
-    width: 100%; height: 44px; padding: 0 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; outline: none; transition: border-color 0.2s ease;
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--podifai-green);
+    border-radius: 6px;
+    font-size: 0.85rem;
+    outline: none;
+    box-sizing: border-box;
   }
-  .podifai-text-input:focus { border-color: #2e6b45; box-shadow: 0 0 0 3px rgba(46, 107, 69, 0.15); }
 
-  .podifai-color-picker { display: flex; gap: 0.75rem; }
-  .podifai-color-swatch {
-    width: 36px; height: 36px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: transform 0.15s ease, border-color 0.15s ease;
+  .podifai-color-picker {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
   }
-  .podifai-color-swatch:hover { transform: scale(1.1); }
-  .podifai-color-swatch.active { border-color: #2e6b45; transform: scale(1.1); box-shadow: 0 0 0 2px rgba(46, 107, 69, 0.3); }
+
+  .podifai-color-swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border 0.2s ease;
+    border: 0.5px solid rgba(0, 0, 0, 0.2);
+    outline: none;
+    padding: 0;
+  }
+
+  .podifai-color-swatch:hover {
+    transform: scale(1.1);
+  }
+
+  .podifai-color-swatch.active {
+    border: 1px solid var(--podifai-green);
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--podifai-green);
+  }
+
+  /* Add Another Text Button */
+  .podifai-add-text-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border: 1.5px dashed var(--podifai-green);
+    border-radius: 6px;
+    background: #f0fdf4;
+    color: var(--podifai-green);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    width: 100%;
+  }
+
+  .podifai-add-text-btn:hover {
+    background: #dcfce7;
+    border-style: solid;
+  }
 </style>
 
 <script>
   (function () {
-    const MAX_TOTAL_PATCHES = 3;
-    let selectedPatches = []; // List of { id, type, category, letterChar, node, element, imgUrl }
-    let currentAlphabetCategory = 'mix-color';
-    let embroideryTextNode = null;
+    const BASE_STAGE_REF = 600;
+    const configEl = document.getElementById('podifai-customizer-config');
+    const CURRENCY_SYMBOL = configEl ? (configEl.dataset.currencySymbol || 'RM') : 'RM';
+    const PATCH_UNIT_PRICE = configEl ? (parseFloat(configEl.dataset.patchPrice) || 6.00) : 6.00;
+    const EMBROIDERY_UNIT_PRICE = configEl ? (parseFloat(configEl.dataset.embroideryPrice) || 20.00) : 20.00;
+    const PATCH_ADDON_VARIANT = configEl ? (configEl.dataset.patchAddonVariant || '') : '';
+    const EMBROIDERY_ADDON_VARIANT = configEl ? (configEl.dataset.embroideryAddonVariant || '') : '';
+    const ENABLE_ADDON = configEl ? (configEl.dataset.enableAddon !== 'false') : true;
+    const CLOUD_NAME = configEl ? (configEl.dataset.cloudName || '') : '';
+    const UPLOAD_PRESET = configEl ? (configEl.dataset.uploadPreset || '') : '';
+    const TEXT_INPUT_LABEL = '{{ custom_settings.text_input_label_text | default: "Enter Text (Up to 10 characters):" | escape }}';
+
+    let selectedPatches = [];
     let stage = null;
     let layer = null;
     let transformer = null;
+    let mediaContainerEl = null;
 
-    // Base patch texture generator / CDN image builder for letter categories
-    function getLetterPatchImageUrl(category, letter) {
-      const isLower = category.includes('small');
-      const letterChar = isLower ? letter.toLowerCase() : letter.toUpperCase();
-      
-      // Dynamic SVG patch asset generator based on category style
-      let colorHex = '1d4ed8'; // blue
-      if (category.includes('pink')) colorHex = 'db2777';
-      else if (category.includes('yellow')) colorHex = 'eab308';
-      else if (category.includes('black')) colorHex = '000000';
-      else if (category.includes('white')) colorHex = 'ffffff';
-      else if (category.includes('mix')) colorHex = 'd97706';
+    // Multi-Text Embroidery State
+    let embroideryLines = [
+      {
+        id: 'emb-line-1',
+        text: '',
+        font: 'Georgia, serif',
+        color: '#FFFFFF',
+        node: null,
+        relX: 0.35,
+        relY: 0.65,
+        baseFontSize: 28,
+        baseScaleX: 1,
+        baseScaleY: 1,
+        rotation: 0
+      }
+    ];
+    let nextEmbroideryLineId = 2;
+    
+    // Active Categories Tracking
+    const initialCharPill = document.querySelector('#podifai-char-categories .podifai-pill-btn.active') || document.querySelector('#podifai-char-categories .podifai-pill-btn');
+    let currentCharCategory = initialCharPill ? initialCharPill.dataset.charCat : '';
 
-      return `https://api.iconify.design/fluent-emoji-flat:letter-${letter.toLowerCase()}.svg`;
-    }
+    const initialAlphabetPill = document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active') || document.querySelector('#podifai-alphabet-categories .podifai-pill-btn');
+    let currentAlphabetCategory = initialAlphabetPill ? initialAlphabetPill.dataset.cat : '';
 
-    function initKonvaOverlay() {
-      if (typeof Konva === 'undefined') {
-        setTimeout(initKonvaOverlay, 100);
-        return;
+    // Live Dynamic Surcharge Pricing Engine
+    function updateDynamicPrice() {
+      const priceEl = document.getElementById('podifai-product-price');
+      const priceDisplayEl = document.getElementById('podifai-price-display');
+      const btnPriceDisplayEl = document.getElementById('podifai-btn-price-display');
+
+      let rawBase = 0;
+      if (priceEl && priceEl.dataset.basePrice) {
+        rawBase = parseFloat(priceEl.dataset.basePrice) || 0;
       }
 
-      const mediaContainer = document.querySelector('.product-images, .product-gallery__main, .product-media, .product__media-wrapper, [data-product-media-container]');
+      const basePrice = rawBase > 1000 ? (rawBase / 100) : rawBase;
+
+      const patchCount = selectedPatches.length;
+      const activeEmbroideryCount = embroideryLines.filter((l) => l.text && l.text.trim().length > 0).length;
+
+      const qtyInput = document.getElementById('product-quantity-input');
+      const qty = parseInt(qtyInput ? qtyInput.value : 1) || 1;
+
+      const patchTotal = patchCount * PATCH_UNIT_PRICE;
+      const embroideryTotal = activeEmbroideryCount * EMBROIDERY_UNIT_PRICE;
+      const unitTotal = basePrice + patchTotal + embroideryTotal;
+      const grandTotal = unitTotal * qty;
+
+      const formattedUnitPrice = `${CURRENCY_SYMBOL}${unitTotal.toFixed(2)}`;
+      const formattedGrandPrice = `${CURRENCY_SYMBOL}${grandTotal.toFixed(2)}`;
+
+      if (priceDisplayEl) {
+        priceDisplayEl.innerText = formattedUnitPrice;
+      }
+      if (btnPriceDisplayEl) {
+        btnPriceDisplayEl.innerText = formattedGrandPrice;
+      }
+
+      return {
+        basePrice,
+        unitTotal,
+        patchTotal,
+        embroideryTotal,
+        grandTotal,
+        formattedPrice: formattedUnitPrice,
+        formattedGrandPrice,
+        patchCount,
+        activeEmbroideryCount,
+        quantity: qty
+      };
+    }
+
+    // Filter Character Patches by Active Character Category
+    function filterCharacterPatchesGrid() {
+      const items = document.querySelectorAll('#podifai-character-patches .podifai-patch-item');
+      items.forEach((btn) => {
+        const cat = btn.dataset.charCategory;
+        if (!cat || cat === currentCharCategory) {
+          btn.classList.remove('hidden');
+        } else {
+          btn.classList.add('hidden');
+        }
+      });
+    }
+
+    // Dynamic High-Resolution Fabric & Glitter Patch SVG Generator
+    function getLetterPatchImageUrl(category, letterChar) {
+      const charUpper = letterChar.toUpperCase();
+      const charLower = letterChar.toLowerCase();
+      const catLower = (category || '').toLowerCase();
+
+      // 1. Pink Glitter with Gold Trim
+      if (catLower.includes('pink') && catLower.includes('glitter')) {
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="pinkGlitter" width="10" height="10" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="#E91E63"/>
+              <circle cx="2" cy="2" r="1.5" fill="#FF80AB"/>
+              <circle cx="7" cy="6" r="1.2" fill="#FFFFFF"/>
+              <circle cx="4" cy="8" r="1.5" fill="#F48FB1"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Impact', 'Arial Black', sans-serif" fill="url(#pinkGlitter)" stroke="#D4AF37" stroke-width="5" stroke-linejoin="round" text-anchor="middle">${charUpper}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 2. Blue Glitter
+      else if (catLower.includes('blue') && catLower.includes('glitter')) {
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="blueGlitter" width="10" height="10" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="#0091EA"/>
+              <circle cx="3" cy="3" r="1.5" fill="#80D8FF"/>
+              <circle cx="7" cy="7" r="1.2" fill="#FFFFFF"/>
+              <circle cx="2" cy="8" r="1.5" fill="#40C4FF"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Impact', 'Arial Black', sans-serif" fill="url(#blueGlitter)" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">${charUpper}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 3. White Glitter
+      else if (catLower.includes('white') && catLower.includes('glitter')) {
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="whiteGlitter" width="10" height="10" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="#F5F5F5"/>
+              <circle cx="2" cy="2" r="1.5" fill="#E0E0E0"/>
+              <circle cx="6" cy="6" r="1.5" fill="#BDBDBD"/>
+              <circle cx="8" cy="2" r="1.2" fill="#FFFFFF"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Impact', 'Arial Black', sans-serif" fill="url(#whiteGlitter)" stroke="#9E9E9E" stroke-width="4" stroke-linejoin="round" text-anchor="middle">${charUpper}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 4. Yellow Glitter
+      else if (catLower.includes('yellow') && catLower.includes('glitter')) {
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="yellowGlitter" width="10" height="10" patternUnits="userSpaceOnUse">
+              <rect width="10" height="10" fill="#FFD600"/>
+              <circle cx="3" cy="3" r="1.5" fill="#FFEE58"/>
+              <circle cx="7" cy="7" r="1.2" fill="#FFFFFF"/>
+              <circle cx="2" cy="8" r="1.5" fill="#FFF59D"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Impact', 'Arial Black', sans-serif" fill="url(#yellowGlitter)" stroke="#FF6F00" stroke-width="4" stroke-linejoin="round" text-anchor="middle">${charUpper}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 5. Blue Capital Letters & Blue Small Letters
+      else if (catLower.includes('blue')) {
+        const letter = catLower.includes('small') ? charLower : charUpper;
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="blueEmbroidered" width="8" height="8" patternUnits="userSpaceOnUse">
+              <rect width="8" height="8" fill="#40C4FF"/>
+              <line x1="0" y1="0" x2="8" y2="8" stroke="#00B0FF" stroke-width="1.5"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Arial Black', sans-serif" fill="url(#blueEmbroidered)" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round" text-anchor="middle">${letter}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 6. Pink Capital Letters & Pink Small Letters
+      else if (catLower.includes('pink')) {
+        const letter = catLower.includes('small') ? charLower : charUpper;
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="pinkEmbroidered" width="8" height="8" patternUnits="userSpaceOnUse">
+              <rect width="8" height="8" fill="#FF4081"/>
+              <line x1="0" y1="0" x2="8" y2="8" stroke="#F50057" stroke-width="1.5"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Arial Black', sans-serif" fill="url(#pinkEmbroidered)" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round" text-anchor="middle">${letter}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 7. Yellow Capital Letters
+      else if (catLower.includes('yellow')) {
+        const letter = catLower.includes('small') ? charLower : charUpper;
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <defs>
+            <pattern id="yellowEmbroidered" width="8" height="8" patternUnits="userSpaceOnUse">
+              <rect width="8" height="8" fill="#FFEB3B"/>
+              <line x1="0" y1="0" x2="8" y2="8" stroke="#FBC02D" stroke-width="1.5"/>
+            </pattern>
+          </defs>
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Arial Black', sans-serif" fill="url(#yellowEmbroidered)" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round" text-anchor="middle">${letter}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 8. White Small Letters
+      else if (catLower.includes('white')) {
+        const letter = charLower;
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Arial Black', sans-serif" fill="#FFFFFF" stroke="#333333" stroke-width="5" stroke-linejoin="round" text-anchor="middle">${letter}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 9. Mix Color Letters & Mix Colours Capital Letters
+      else if (catLower.includes('mix')) {
+        const isCapital = catLower.includes('capital');
+        const letter = isCapital ? charUpper : charLower;
+        const rainbowColors = ['#E91E63', '#FF5722', '#FFC107', '#4CAF50', '#2196F3', '#9C27B0', '#00BCD4'];
+        const charCode = letterChar.charCodeAt(0) || 0;
+        const color = rainbowColors[charCode % rainbowColors.length];
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <text x="60" y="80" font-size="78" font-weight="900" font-family="'Arial Black', sans-serif" fill="${color}" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round" text-anchor="middle">${letter}</text>
+          <text x="60" y="80" font-size="78" font-weight="900" font-family="'Arial Black', sans-serif" fill="none" stroke="#795548" stroke-width="2" stroke-linejoin="round" text-anchor="middle">${letter}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+      // 10. Default / Black capital letters
+      else {
+        const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+          <text x="60" y="78" font-size="76" font-weight="900" font-family="'Impact', 'Arial Black', sans-serif" fill="#1A1A1A" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round" text-anchor="middle">${charUpper}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString);
+      }
+    }
+
+    // Filter Alphabet Letter Grid & Update Images for Active Alphabet Category
+    function updateAlphabetGrid() {
+      const items = document.querySelectorAll('#podifai-alphabet-grid .podifai-letter-item');
+      items.forEach((btn) => {
+        const cat = btn.dataset.letterCategory;
+        const letter = btn.dataset.letter;
+        const imgEl = btn.querySelector('.podifai-letter-img');
+        const customImg = btn.dataset.customImg;
+
+        if (cat) {
+          if (cat === currentAlphabetCategory) {
+            btn.classList.remove('hidden');
+            if (imgEl) {
+              imgEl.src = customImg || getLetterPatchImageUrl(currentAlphabetCategory, letter);
+            }
+          } else {
+            btn.classList.add('hidden');
+          }
+        } else {
+          btn.classList.remove('hidden');
+          if (imgEl) {
+            imgEl.src = getLetterPatchImageUrl(currentAlphabetCategory, letter);
+          }
+        }
+      });
+    }
+
+    // Dynamic Header Labels
+    function updateActiveHeaderLabels() {
+      const activeCharPill = document.querySelector('#podifai-char-categories .podifai-pill-btn.active');
+      if (activeCharPill) {
+        const charHeaderLabel = document.getElementById('podifai-active-char-cat-label');
+        if (charHeaderLabel) charHeaderLabel.innerText = activeCharPill.dataset.label || activeCharPill.innerText;
+      }
+      const activeAlphaPill = document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active');
+      if (activeAlphaPill) {
+        const alphaHeaderLabel = document.getElementById('podifai-active-category-label');
+        if (alphaHeaderLabel) alphaHeaderLabel.innerText = activeAlphaPill.dataset.label || activeAlphaPill.innerText;
+      }
+    }
+
+    // Responsive Canvas Resize & Re-anchor Function
+    function resizeAndRedrawCanvas() {
+      if (!mediaContainerEl || !stage || !layer) return;
+
+      const newRect = mediaContainerEl.getBoundingClientRect();
+      if (newRect.width <= 0 || newRect.height <= 0) return;
+
+      const newWidth = newRect.width;
+      const newHeight = newRect.height;
+
+      stage.width(newWidth);
+      stage.height(newHeight);
+
+      const scaleFactor = newWidth / BASE_STAGE_REF;
+
+      selectedPatches.forEach((p) => {
+        if (p.node) {
+          p.node.x(p.relX * newWidth);
+          p.node.y(p.relY * newHeight);
+          p.node.scaleX((p.baseScaleX || 1) * scaleFactor);
+          p.node.scaleY((p.baseScaleY || 1) * scaleFactor);
+          if (typeof p.rotation === 'number') {
+            p.node.rotation(p.rotation);
+          }
+        }
+      });
+
+      embroideryLines.forEach((line) => {
+        if (line.node) {
+          line.node.x(line.relX * newWidth);
+          line.node.y(line.relY * newHeight);
+          line.node.fontSize((line.baseFontSize || 28) * scaleFactor);
+          line.node.scaleX((line.baseScaleX || 1) * scaleFactor);
+          line.node.scaleY((line.baseScaleY || 1) * scaleFactor);
+          if (typeof line.rotation === 'number') {
+            line.node.rotation(line.rotation);
+          }
+        }
+      });
+
+      layer.batchDraw();
+    }
+
+    // Initialize Konva Canvas Engine & Media Container Teleportation
+    function initKonvaOverlay() {
+      mediaContainerEl = document.querySelector('.product-images, .product-media-gallery, [data-product-single-media-group], .product-gallery__main');
       const canvasWrapper = document.getElementById('podifai-canvas-wrapper');
 
-      if (mediaContainer && canvasWrapper) {
-        if (!mediaContainer.contains(canvasWrapper)) {
-          mediaContainer.style.position = 'relative';
-          mediaContainer.appendChild(canvasWrapper);
+      if (mediaContainerEl && canvasWrapper) {
+        if (getComputedStyle(mediaContainerEl).position === 'static') {
+          mediaContainerEl.style.position = 'relative';
         }
+        mediaContainerEl.appendChild(canvasWrapper);
 
-        const rect = mediaContainer.getBoundingClientRect();
+        const rect = mediaContainerEl.getBoundingClientRect();
         const width = rect.width || 500;
         const height = rect.height || 500;
 
@@ -527,71 +1420,61 @@
           }
         });
 
-        // 1. Variant Change Listener (Sync Canvas on Product Variant Image Switch)
-        const variantSelectors = document.querySelectorAll('select[name="id"], input[name="id"], .product-form__select, input[name="option-0"], input[name="option-1"]');
-        variantSelectors.forEach((selector) => {
-          selector.addEventListener('change', () => {
-            setTimeout(resizeAndRedrawCanvas, 150);
-          });
-        });
-
-        // Observe main product image src changes (for size/color variant swatches)
-        const mainImg = mediaContainer.querySelector('img');
-        if (mainImg) {
-          const imgObserver = new MutationObserver(() => {
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(() => {
             resizeAndRedrawCanvas();
           });
-          imgObserver.observe(mainImg, { attributes: true, attributeFilter: ['src'] });
-        }
-
-        function resizeAndRedrawCanvas() {
-          const newRect = mediaContainer.getBoundingClientRect();
-          if (newRect.width > 0 && newRect.height > 0) {
-            stage.width(newRect.width);
-            stage.height(newRect.height);
-            stage.draw();
-          }
+          ro.observe(mediaContainerEl);
         }
 
         window.addEventListener('resize', resizeAndRedrawCanvas);
+        window.addEventListener('orientationchange', () => {
+          setTimeout(resizeAndRedrawCanvas, 200);
+        });
       }
     }
 
-    // Toggle Accordion Panels
+    // Accordion Toggle
     document.querySelectorAll('.podifai-accordion__trigger').forEach((trigger) => {
       trigger.addEventListener('click', () => {
         const accordion = trigger.closest('.podifai-accordion');
         accordion.classList.toggle('active');
+        const icon = accordion.querySelector('.podifai-accordion__icon');
+        if (icon) {
+          icon.innerText = accordion.classList.contains('active') ? '-' : '+';
+        }
       });
     });
 
-    // Update UI badge numbers and active classes across swatches
+    // Update Persistent UI Summary Bar & Badges
     function updateUIBadges() {
-      // Clear all character patch badges
       document.querySelectorAll('#podifai-character-patches .podifai-patch-item').forEach((btn) => {
         btn.classList.remove('active');
         const badge = btn.querySelector('.podifai-patch-badge');
         if (badge) badge.innerText = '';
       });
 
-      // Clear all letter grid badges
       document.querySelectorAll('#podifai-alphabet-grid .podifai-letter-item').forEach((btn) => {
         btn.classList.remove('active');
         const badge = btn.querySelector('.podifai-patch-badge');
         if (badge) badge.innerText = '';
       });
 
-      // Re-apply active class & global badge numbers for selected items
+      let charSelectedCount = 0;
       selectedPatches.forEach((item, index) => {
         const orderNum = index + 1;
 
-        if (item.type === 'character' && item.element) {
-          item.element.classList.add('active');
-          const badge = item.element.querySelector('.podifai-patch-badge');
-          if (badge) badge.innerText = orderNum;
+        if (item.type === 'character') {
+          charSelectedCount++;
+          const charBtn = document.querySelector(`#podifai-character-patches .podifai-patch-item[data-patch-id="${item.id}"]`);
+          if (charBtn) {
+            charBtn.classList.add('active');
+            const badge = charBtn.querySelector('.podifai-patch-badge');
+            if (badge) badge.innerText = orderNum;
+          }
         } else if (item.type === 'letter') {
           if (item.category === currentAlphabetCategory) {
-            const letterBtn = document.querySelector(`#podifai-alphabet-grid .podifai-letter-item[data-letter="${item.letterChar}"]`);
+            const letterBtn = document.querySelector(`#podifai-alphabet-grid .podifai-letter-item[data-letter="${item.letterChar}"]:not(.hidden)`);
             if (letterBtn) {
               letterBtn.classList.add('active');
               const badge = letterBtn.querySelector('.podifai-patch-badge');
@@ -600,45 +1483,126 @@
           }
         }
       });
+
+      const charSelectedCountEl = document.getElementById('podifai-char-selected-count');
+      if (charSelectedCountEl) charSelectedCountEl.innerText = charSelectedCount;
+
+      const summaryContainer = document.getElementById('podifai-active-summary');
+      const summaryTags = document.getElementById('podifai-summary-tags');
+      const summaryCount = document.getElementById('podifai-summary-count');
+
+      if (summaryContainer && summaryTags && summaryCount) {
+        summaryCount.innerText = selectedPatches.length;
+        summaryTags.innerHTML = '';
+
+        if (selectedPatches.length > 0) {
+          summaryContainer.style.display = 'block';
+          selectedPatches.forEach((p, idx) => {
+            const tag = document.createElement('div');
+            tag.className = 'podifai-summary-tag';
+            const labelText = p.type === 'character' ? p.letterChar : `${p.categoryLabel || p.category} '${p.letterChar.toUpperCase()}'`;
+            tag.innerHTML = `
+              <img src="${p.imgUrl}" alt="${labelText}">
+              <span>#${idx + 1} ${labelText}</span>
+              <button type="button" class="podifai-summary-remove" data-id="${p.id}">&times;</button>
+            `;
+            summaryTags.appendChild(tag);
+          });
+
+          summaryTags.querySelectorAll('.podifai-summary-remove').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const patchId = btn.dataset.id;
+              removePatchById(patchId);
+            });
+          });
+        } else {
+          summaryContainer.style.display = 'none';
+        }
+      }
+
+      updateDynamicPrice();
     }
 
-    // Patch Toggle Handler
-    function handlePatchToggle(btnEl, patchId, patchType, titleStr, svgOrImgSrc, categoryStr) {
-      const existingIndex = selectedPatches.findIndex((p) => p.id === patchId);
-
-      if (existingIndex > -1) {
-        // Deselect & remove from stage
-        const removed = selectedPatches.splice(existingIndex, 1)[0];
+    function removePatchById(patchId) {
+      const idx = selectedPatches.findIndex((p) => p.id === patchId);
+      if (idx > -1) {
+        const removed = selectedPatches.splice(idx, 1)[0];
         if (removed.node) {
           removed.node.destroy();
           transformer.nodes([]);
           layer.draw();
         }
+        updateUIBadges();
+      }
+    }
+
+    // Toggle Patch Handler with Normalized Responsive Positioning
+    function handlePatchToggle(btnEl, patchId, patchType, titleStr, svgOrImgSrc, categoryStr, categoryLabel) {
+      const existingIndex = selectedPatches.findIndex((p) => p.id === patchId);
+
+      if (existingIndex > -1) {
+        removePatchById(patchId);
       } else {
-        // Enforce max patches limit
-        if (selectedPatches.length >= MAX_TOTAL_PATCHES) {
-          alert(`You can select a maximum of ${MAX_TOTAL_PATCHES} patches.`);
-          return;
-        }
+        if (!layer || !stage) return;
 
-        if (!layer) return;
+        const currentW = stage.width();
+        const currentH = stage.height();
+        const scaleFactor = currentW / BASE_STAGE_REF;
 
-        // Render patch image as Konva.Image node
         const imgObj = new Image();
         imgObj.crossOrigin = 'Anonymous';
-        const finalImgSrc = svgOrImgSrc || getLetterPatchImageUrl(categoryStr || 'mix-color', titleStr);
+        const finalImgSrc = svgOrImgSrc || getLetterPatchImageUrl(categoryStr || currentAlphabetCategory, titleStr);
         imgObj.src = finalImgSrc;
 
+        const initX = Math.max(20, currentW / 2 - 35 + (selectedPatches.length * 35));
+        const initY = Math.max(20, currentH / 2 - 35);
+        const relX = initX / currentW;
+        const relY = initY / currentH;
+
+        const baseWidth = 70;
+        const baseHeight = 70;
+
         const node = new Konva.Image({
-          x: stage.width() / 2 - 35 + (selectedPatches.length * 35),
-          y: stage.height() / 2 - 35,
+          x: initX,
+          y: initY,
           image: imgObj,
-          width: 70,
-          height: 70,
+          width: baseWidth,
+          height: baseHeight,
+          scaleX: scaleFactor,
+          scaleY: scaleFactor,
           draggable: true
         });
 
         imgObj.onload = () => layer.draw();
+
+        const patchObj = {
+          id: patchId,
+          type: patchType,
+          category: categoryStr,
+          categoryLabel: categoryLabel,
+          letterChar: titleStr,
+          node: node,
+          element: btnEl,
+          imgUrl: finalImgSrc,
+          relX: relX,
+          relY: relY,
+          baseScaleX: 1,
+          baseScaleY: 1,
+          rotation: 0
+        };
+
+        function syncNodeRelativeState() {
+          const w = stage.width();
+          const h = stage.height();
+          const sf = w / BASE_STAGE_REF;
+          patchObj.relX = node.x() / w;
+          patchObj.relY = node.y() / h;
+          patchObj.baseScaleX = node.scaleX() / sf;
+          patchObj.baseScaleY = node.scaleY() / sf;
+          patchObj.rotation = node.rotation();
+        }
+
+        node.on('dragend transformend', syncNodeRelativeState);
 
         node.on('click tap', () => {
           transformer.nodes([node]);
@@ -649,51 +1613,42 @@
         transformer.nodes([node]);
         layer.draw();
 
-        selectedPatches.push({
-          id: patchId,
-          type: patchType,
-          category: categoryStr,
-          letterChar: titleStr,
-          node: node,
-          element: btnEl,
-          imgUrl: finalImgSrc
-        });
+        selectedPatches.push(patchObj);
       }
 
       updateUIBadges();
     }
 
-    // Attach Character Patch Listeners
+    // Character Category Switcher Listeners
+    document.querySelectorAll('#podifai-char-categories .podifai-pill-btn').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#podifai-char-categories .podifai-pill-btn').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+
+        currentCharCategory = pill.dataset.charCat;
+        const catLabel = pill.dataset.label || pill.innerText;
+
+        const charHeaderLabel = document.getElementById('podifai-active-char-cat-label');
+        if (charHeaderLabel) charHeaderLabel.innerText = catLabel;
+
+        filterCharacterPatchesGrid();
+        updateUIBadges();
+      });
+    });
+
+    // Attach Character Patch Click Listeners
     document.querySelectorAll('#podifai-character-patches .podifai-patch-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const patchId = btn.dataset.patchId;
         const patchType = btn.dataset.patchType;
         const name = btn.dataset.patchName;
         const img = btn.dataset.patchImg || btn.querySelector('img')?.src;
-        handlePatchToggle(btn, patchId, patchType, name, img, null);
+        const cat = btn.dataset.charCategory;
+        handlePatchToggle(btn, patchId, patchType, name, img, cat, 'Character');
       });
     });
 
-    // Render Grid Letter Images for Active Category
-    function updateAlphabetGridImages() {
-      document.querySelectorAll('#podifai-alphabet-grid .podifai-letter-item').forEach((btn) => {
-        const letter = btn.dataset.letter;
-        const imgEl = btn.querySelector('.podifai-letter-img');
-        const charSpan = btn.querySelector('.podifai-letter-char');
-
-        const patchImgUrl = getLetterPatchImageUrl(currentAlphabetCategory, letter);
-
-        if (imgEl) {
-          imgEl.src = patchImgUrl;
-          imgEl.classList.remove('hidden');
-        }
-        if (charSpan) {
-          charSpan.style.display = 'none';
-        }
-      });
-    }
-
-    // Category Filter Pills Switcher
+    // Alphabet Category Switcher Listeners
     document.querySelectorAll('#podifai-alphabet-categories .podifai-pill-btn').forEach((pill) => {
       pill.addEventListener('click', () => {
         document.querySelectorAll('#podifai-alphabet-categories .podifai-pill-btn').forEach((p) => p.classList.remove('active'));
@@ -705,10 +1660,7 @@
         const categoryHeaderLabel = document.getElementById('podifai-active-category-label');
         if (categoryHeaderLabel) categoryHeaderLabel.innerText = catLabel;
 
-        // Render letter patch images for this category bundle
-        updateAlphabetGridImages();
-
-        // Refresh badge displays for active category
+        updateAlphabetGrid();
         updateUIBadges();
       });
     });
@@ -717,166 +1669,513 @@
     document.querySelectorAll('#podifai-alphabet-grid .podifai-letter-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         const letter = btn.dataset.letter;
+        const activePill = document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active');
+        const categoryLabel = activePill ? (activePill.dataset.label || activePill.innerText) : currentAlphabetCategory;
         const patchId = `letter-${currentAlphabetCategory}-${letter}`;
-        const imgUrl = getLetterPatchImageUrl(currentAlphabetCategory, letter);
-        handlePatchToggle(btn, patchId, 'letter', letter, imgUrl, currentAlphabetCategory);
+        const imgUrl = btn.dataset.customImg || btn.querySelector('.podifai-letter-img')?.src || getLetterPatchImageUrl(currentAlphabetCategory, letter);
+        handlePatchToggle(btn, patchId, 'letter', letter, imgUrl, currentAlphabetCategory, categoryLabel);
       });
     });
 
-    // Embroidery Font Picker
-    let currentFont = 'Georgia, serif';
-    document.querySelectorAll('#podifai-font-picker .podifai-font-option').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#podifai-font-picker .podifai-font-option').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentFont = btn.style.fontFamily;
-        updateEmbroideryNode();
-      });
-    });
+    // ==========================================
+    // MULTI-TEXT EMBROIDERY MANAGEMENT SYSTEM
+    // ==========================================
+    const embroideryLinesContainer = document.getElementById('podifai-embroidery-lines');
+    const addTextBtn = document.getElementById('podifai-add-text-btn');
+    const threadSource = document.getElementById('podifai-thread-options-source');
 
-    // Embroidery Color Picker
-    let currentColor = '#FFFFFF';
-    document.querySelectorAll('#podifai-color-picker .podifai-color-swatch').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#podifai-color-picker .podifai-color-swatch').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentColor = btn.dataset.color;
-        updateEmbroideryNode();
-      });
-    });
+    function updateEmbroideryLineNode(lineObj, lineIndex) {
+      if (!stage || !layer) return;
 
-    // Embroidery Text Input
-    const textInput = document.getElementById('podifai-text-input');
-    const charCounter = document.getElementById('podifai-char-counter');
+      const trimmedText = (lineObj.text || '').trim();
 
-    if (textInput) {
-      textInput.addEventListener('input', (e) => {
-        const val = e.target.value;
-        if (charCounter) charCounter.innerText = `${val.length}/10`;
-        updateEmbroideryNode();
-      });
-    }
-
-    function updateEmbroideryNode() {
-      if (!layer || !stage) return;
-      const textVal = textInput ? textInput.value : '';
-
-      if (!textVal) {
-        if (embroideryTextNode) {
-          embroideryTextNode.destroy();
-          embroideryTextNode = null;
+      if (!trimmedText) {
+        if (lineObj.node) {
+          lineObj.node.destroy();
+          lineObj.node = null;
           transformer.nodes([]);
           layer.draw();
         }
+        updateDynamicPrice();
         return;
       }
 
-      if (!embroideryTextNode) {
-        embroideryTextNode = new Konva.Text({
-          x: stage.width() / 2 - 50,
-          y: stage.height() / 2 + 50,
-          text: textVal,
-          fontSize: 28,
-          fontFamily: currentFont,
-          fill: currentColor,
+      const currentW = stage.width();
+      const currentH = stage.height();
+      const scaleFactor = currentW / BASE_STAGE_REF;
+
+      if (!lineObj.node) {
+        const initX = lineObj.relX ? lineObj.relX * currentW : (currentW / 2 - 50);
+        const initY = lineObj.relY ? lineObj.relY * currentH : (currentH / 2 + 30 + (lineIndex * 40));
+
+        lineObj.relX = initX / currentW;
+        lineObj.relY = initY / currentH;
+        lineObj.baseFontSize = 28;
+
+        const node = new Konva.Text({
+          x: initX,
+          y: initY,
+          text: lineObj.text,
+          fontSize: lineObj.baseFontSize * scaleFactor,
+          fontFamily: lineObj.font,
+          fill: lineObj.color,
           draggable: true
         });
 
-        embroideryTextNode.on('click tap', () => {
-          transformer.nodes([embroideryTextNode]);
+        function syncTextRelativeState() {
+          const w = stage.width();
+          const h = stage.height();
+          const sf = w / BASE_STAGE_REF;
+          lineObj.relX = node.x() / w;
+          lineObj.relY = node.y() / h;
+          lineObj.baseScaleX = node.scaleX() / sf;
+          lineObj.baseScaleY = node.scaleY() / sf;
+          lineObj.rotation = node.rotation();
+        }
+
+        node.on('dragend transformend', syncTextRelativeState);
+
+        node.on('click tap', () => {
+          transformer.nodes([node]);
           layer.draw();
         });
 
-        layer.add(embroideryTextNode);
+        layer.add(node);
+        lineObj.node = node;
       } else {
-        embroideryTextNode.text(textVal);
-        embroideryTextNode.fontFamily(currentFont);
-        embroideryTextNode.fill(currentColor);
+        lineObj.node.text(lineObj.text);
+        lineObj.node.fontFamily(lineObj.font);
+        lineObj.node.fill(lineObj.color);
       }
 
-      transformer.nodes([embroideryTextNode]);
+      transformer.nodes([lineObj.node]);
       layer.draw();
+      updateDynamicPrice();
     }
 
-    function captureCustomizationState() {
-      if (!stage || !layer) return null;
+    function renderEmbroideryLinesUI() {
+      if (!embroideryLinesContainer) return;
 
-      transformer.detach();
-      layer.draw();
+      embroideryLinesContainer.innerHTML = '';
 
-      const previewDataUrl = stage.toDataURL({ pixelRatio: 2 });
-      const customData = {
+      embroideryLines.forEach((line, index) => {
+        const card = document.createElement('div');
+        card.className = 'podifai-embroidery-card';
+        card.dataset.lineId = line.id;
+
+        card.innerHTML = `
+          <div class="podifai-card-header">
+            <span class="podifai-card-title">Embroidery Text #${index + 1}</span>
+            ${embroideryLines.length > 1 ? `<button type="button" class="podifai-card-remove" data-id="${line.id}">&times; Remove</button>` : ''}
+          </div>
+
+          <!-- Font Style Picker -->
+          <div class="podifai-field-group">
+            <label class="podifai-field-label">Font Style: <span class="podifai-field-sub">Please select...</span></label>
+            <div class="podifai-font-picker">
+              <button type="button" class="podifai-font-option ${line.font === 'Georgia, serif' ? 'active' : ''}" data-font="Georgia, serif" style="font-family: Georgia, serif;">
+                ABC
+              </button>
+              <button type="button" class="podifai-font-option ${line.font === "'Brush Script MT', cursive" ? 'active' : ''}" data-font="'Brush Script MT', cursive" style="font-family: 'Brush Script MT', cursive;">
+                ABC
+              </button>
+              <button type="button" class="podifai-font-option ${line.font === "'Inter', sans-serif" ? 'active' : ''}" data-font="'Inter', sans-serif" style="font-family: 'Inter', sans-serif;">
+                ABC
+              </button>
+            </div>
+          </div>
+
+          <!-- Text Input -->
+          <div class="podifai-field-group">
+            <div class="podifai-field-label-wrapper">
+              <label class="podifai-field-label">${TEXT_INPUT_LABEL} <span class="podifai-price-add">+${CURRENCY_SYMBOL}${EMBROIDERY_UNIT_PRICE.toFixed(2)}</span></label>
+              <span class="podifai-char-counter">${(line.text || '').length}/10</span>
+            </div>
+            <input
+              type="text"
+              class="podifai-text-input"
+              maxlength="10"
+              placeholder="e.g. Taj, Uddin, 2026..."
+              value="${line.text || ''}"
+              autocomplete="off"
+            >
+          </div>
+
+          <!-- Thread Color Picker -->
+          <div class="podifai-field-group">
+            <label class="podifai-field-label">Select Thread Colour: <span class="podifai-field-sub">Please select...</span></label>
+            <div class="podifai-color-picker">
+              ${threadSource ? threadSource.innerHTML : ''}
+            </div>
+          </div>
+        `;
+
+        const swatches = card.querySelectorAll('.podifai-color-swatch');
+        swatches.forEach((sw) => {
+          if (sw.dataset.color.toLowerCase() === line.color.toLowerCase()) {
+            sw.classList.add('active');
+          }
+          sw.addEventListener('click', () => {
+            swatches.forEach((s) => s.classList.remove('active'));
+            sw.classList.add('active');
+            line.color = sw.dataset.color;
+            updateEmbroideryLineNode(line, index);
+          });
+        });
+
+        const fontBtns = card.querySelectorAll('.podifai-font-option');
+        fontBtns.forEach((fb) => {
+          fb.addEventListener('click', () => {
+            fontBtns.forEach((b) => b.classList.remove('active'));
+            fb.classList.add('active');
+            line.font = fb.dataset.font;
+            updateEmbroideryLineNode(line, index);
+          });
+        });
+
+        const textInput = card.querySelector('.podifai-text-input');
+        const charCounter = card.querySelector('.podifai-char-counter');
+        textInput.addEventListener('input', (e) => {
+          line.text = e.target.value;
+          if (charCounter) charCounter.innerText = `${line.text.length}/10`;
+          updateEmbroideryLineNode(line, index);
+        });
+
+        const removeBtn = card.querySelector('.podifai-card-remove');
+        if (removeBtn) {
+          removeBtn.addEventListener('click', () => {
+            if (line.node) {
+              line.node.destroy();
+              transformer.nodes([]);
+              layer.draw();
+            }
+            embroideryLines = embroideryLines.filter((l) => l.id !== line.id);
+            renderEmbroideryLinesUI();
+            updateDynamicPrice();
+          });
+        }
+
+        embroideryLinesContainer.appendChild(card);
+      });
+    }
+
+    if (addTextBtn) {
+      addTextBtn.addEventListener('click', () => {
+        const newLine = {
+          id: `emb-line-${nextEmbroideryLineId++}`,
+          text: '',
+          font: "'Brush Script MT', cursive",
+          color: '#FFFFFF',
+          node: null,
+          relX: 0.35,
+          relY: 0.65 + (embroideryLines.length * 0.08),
+          baseFontSize: 28,
+          baseScaleX: 1,
+          baseScaleY: 1,
+          rotation: 0
+        };
+        embroideryLines.push(newLine);
+        renderEmbroideryLinesUI();
+        updateDynamicPrice();
+      });
+    }
+
+    // Compact Merged Background + Design Snapshot Generator (Optimized for Shopify Cart Limits)
+    async function generateFullCustomizationSnapshot() {
+      const activeImgEl = document.querySelector('.product-image-wrapper.active img') || document.querySelector('.product-main-image') || document.querySelector('.product-images img');
+
+      // Use a compact 360x360 size to ensure the Base64 payload stays well under Shopify's 10KB cart cookie limit
+      const exportW = 360;
+      const exportH = 360;
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = exportW;
+      exportCanvas.height = exportH;
+      const ctx = exportCanvas.getContext('2d');
+
+      // 1. Draw product background image (e.g. Joy Bag / Snowboard)
+      if (activeImgEl && (activeImgEl.complete || activeImgEl.naturalWidth > 0)) {
+        try {
+          const imgW = activeImgEl.naturalWidth || exportW;
+          const imgH = activeImgEl.naturalHeight || exportH;
+          const imgRatio = imgW / imgH;
+          const containerRatio = exportW / exportH;
+
+          let drawW, drawH, drawX, drawY;
+          if (imgRatio > containerRatio) {
+            drawW = exportW;
+            drawH = exportW / imgRatio;
+            drawX = 0;
+            drawY = (exportH - drawH) / 2;
+          } else {
+            drawH = exportH;
+            drawW = exportH * imgRatio;
+            drawX = (exportW - drawW) / 2;
+            drawY = 0;
+          }
+
+          ctx.drawImage(activeImgEl, drawX, drawY, drawW, drawH);
+        } catch (e) {
+          console.warn('Background draw note:', e);
+        }
+      }
+
+      // 2. Temporarily detach transformer bounding boxes
+      if (transformer) {
+        transformer.detach();
+        layer.draw();
+      }
+
+      // 3. Draw Konva canvas elements (patches + embroidery text) over background
+      if (stage) {
+        const konvaDataUrl = stage.toDataURL({ pixelRatio: 1 });
+        await new Promise((resolve) => {
+          const konvaImg = new Image();
+          konvaImg.crossOrigin = 'anonymous';
+          konvaImg.onload = () => {
+            ctx.drawImage(konvaImg, 0, 0, exportW, exportH);
+            resolve();
+          };
+          konvaImg.onerror = () => resolve();
+          konvaImg.src = konvaDataUrl;
+        });
+      }
+
+      // Export as compact JPEG with 0.6 quality (typically only ~6KB, safe for Shopify cart)
+      const base64Jpg = exportCanvas.toDataURL('image/jpeg', 0.6);
+      return base64Jpg;
+    }
+
+    // Direct Cloudinary Upload Function (Zero Backend Required)
+    async function uploadPreviewToCloudinary(base64Data) {
+      if (!CLOUD_NAME || !UPLOAD_PRESET) return null;
+      try {
+        const formData = new FormData();
+        formData.append('file', base64Data);
+        formData.append('upload_preset', UPLOAD_PRESET);
+        formData.append('folder', 'podifai_customizations');
+
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+          method: 'POST',
+          body: formData
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return data.secure_url;
+        }
+      } catch (err) {
+        console.warn('Cloudinary upload note:', err);
+      }
+      return null;
+    }
+
+    // Capture Customization State & Multi-Item AJAX Add-to-Cart Submission
+    async function handleCustomAddToCart(form) {
+      const btn = form.querySelector('[type="submit"]') || document.getElementById('add-to-cart-btn');
+      const originalBtnHTML = btn ? btn.innerHTML : 'ADD TO CART';
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>CAPTURING PREVIEW...</span>';
+      }
+
+      // 1. Generate full merged composite snapshot (Bag Background + Patches + Embroidery)
+      const fullMergedSnapshot = await generateFullCustomizationSnapshot();
+      const priceInfo = updateDynamicPrice() || {};
+      const mainVariantId = form.querySelector('[name="id"]')?.value || document.getElementById('selected-variant-id')?.value;
+      const qty = parseInt(form.querySelector('[name="quantity"]')?.value) || 1;
+
+      if (!mainVariantId) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalBtnHTML;
+        }
+        return false;
+      }
+
+      const mainProductTitle = document.querySelector('.product-title')?.innerText || 'Customized Product';
+
+      // 2. Upload to Cloudinary if configured, otherwise cleanly hide raw base64 from checkout
+      let previewImageUrl = await uploadPreviewToCloudinary(fullMergedSnapshot);
+
+      const mainItemProperties = {
+        'Customization Breakdown': `${priceInfo.patchCount || 0} Patches (+${CURRENCY_SYMBOL}${(priceInfo.patchTotal || 0).toFixed(2)}), ${priceInfo.activeEmbroideryCount || 0} Embroidery (+${CURRENCY_SYMBOL}${(priceInfo.embroideryTotal || 0).toFixed(2)})`,
+        'Total Custom Price': priceInfo.formattedPrice || `${CURRENCY_SYMBOL}${(priceInfo.grandTotal || 0).toFixed(2)}`,
+        'Base Product Price': `${CURRENCY_SYMBOL}${(priceInfo.basePrice || 0).toFixed(2)}`
+      };
+
+      if (previewImageUrl) {
+        // If uploaded to Cloudinary, show the clean, clickable link on checkout & admin order
+        mainItemProperties['Customization Preview'] = previewImageUrl;
+        mainItemProperties['_Preview Data'] = fullMergedSnapshot;
+      } else {
+        // If Cloudinary is not yet configured, hide the raw base64 from checkout by prefixing with underscore `_`
+        mainItemProperties['_Customization Preview'] = fullMergedSnapshot;
+      }
+
+      if (selectedPatches.length > 0) {
+        mainItemProperties['_Selected Patches'] = selectedPatches.map((p, idx) => `#${idx + 1} ${p.categoryLabel || p.category} '${p.letterChar}'`).join(', ');
+      }
+
+      // Add individual line properties for each embroidery text
+      embroideryLines.forEach((line, idx) => {
+        if (line.text && line.text.trim() !== '') {
+          mainItemProperties[`Embroidery ${idx + 1}`] = `${line.text} (Font: ${line.font.split(',')[0].replace(/'/g, '')}, Color: ${line.color})`;
+        }
+      });
+
+      // Machine-readable payload for production
+      mainItemProperties['_Customization Data'] = JSON.stringify({
+        pricing: priceInfo,
         patches: selectedPatches.map((p, idx) => ({
           order: idx + 1,
           id: p.id,
           type: p.type,
           category: p.category,
           letterChar: p.letterChar,
-          imgUrl: p.imgUrl,
-          x: p.node.x(),
-          y: p.node.y(),
-          scaleX: p.node.scaleX(),
-          scaleY: p.node.scaleY(),
-          rotation: p.node.rotation()
+          relX: p.relX,
+          relY: p.relY,
+          rotation: p.rotation || 0
         })),
-        embroidery: embroideryTextNode
-          ? {
-              text: embroideryTextNode.text(),
-              font: embroideryTextNode.fontFamily(),
-              color: embroideryTextNode.fill(),
-              x: embroideryTextNode.x(),
-              y: embroideryTextNode.y()
-            }
-          : null
-      };
-
-      document.querySelectorAll('form[action*="/cart/add"], form[data-type="add-to-cart-form"], #product-form').forEach((form) => {
-        let previewInput = form.querySelector('.podifai-preview-input');
-        let dataInput = form.querySelector('.podifai-data-input');
-
-        if (!previewInput) {
-          previewInput = document.createElement('input');
-          previewInput.type = 'hidden';
-          previewInput.name = 'properties[Customization Preview]';
-          previewInput.className = 'podifai-preview-input';
-          form.appendChild(previewInput);
-        }
-
-        if (!dataInput) {
-          dataInput = document.createElement('input');
-          dataInput.type = 'hidden';
-          dataInput.name = 'properties[_Customization Data]';
-          dataInput.className = 'podifai-data-input';
-          form.appendChild(dataInput);
-        }
-
-        previewInput.value = previewDataUrl;
-        dataInput.value = JSON.stringify(customData);
+        embroidery: embroideryLines
+          .filter((line) => line.text && line.text.trim() !== '')
+          .map((line, idx) => ({
+            line: idx + 1,
+            text: line.text,
+            font: line.font,
+            color: line.color,
+            relX: line.relX,
+            relY: line.relY,
+            rotation: line.rotation || 0
+          }))
       });
 
-      return { previewDataUrl, customData };
+      // 3. Prepare Bundled Items Array for /cart/add.js
+      const itemsPayload = [
+        {
+          id: parseInt(mainVariantId),
+          quantity: qty,
+          properties: mainItemProperties
+        }
+      ];
+
+      // Add Companion Patch Surcharge Addon item if configured
+      if (ENABLE_ADDON && PATCH_ADDON_VARIANT && priceInfo.patchCount > 0) {
+        itemsPayload.push({
+          id: parseInt(PATCH_ADDON_VARIANT),
+          quantity: priceInfo.patchCount * qty,
+          properties: {
+            '_parent_item': mainProductTitle,
+            'Addon Type': `Patches Surcharge (${priceInfo.patchCount}x @ ${CURRENCY_SYMBOL}${PATCH_UNIT_PRICE.toFixed(2)})`
+          }
+        });
+      }
+
+      // Add Companion Embroidery Surcharge Addon item if configured
+      if (ENABLE_ADDON && EMBROIDERY_ADDON_VARIANT && priceInfo.activeEmbroideryCount > 0) {
+        itemsPayload.push({
+          id: parseInt(EMBROIDERY_ADDON_VARIANT),
+          quantity: priceInfo.activeEmbroideryCount * qty,
+          properties: {
+            '_parent_item': mainProductTitle,
+            'Addon Type': `Embroidery Surcharge (${priceInfo.activeEmbroideryCount}x @ ${CURRENCY_SYMBOL}${EMBROIDERY_UNIT_PRICE.toFixed(2)})`
+          }
+        });
+      }
+
+      if (btn) {
+        btn.innerHTML = '<span>ADDING TO CART...</span>';
+      }
+
+      try {
+        const response = await fetch('/cart/add.js', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({ items: itemsPayload })
+        });
+
+        if (response.ok) {
+          const cartResponse = await response.json();
+          if (btn) {
+            btn.innerHTML = '<span>ADDED TO CART! ✓</span>';
+          }
+          document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartResponse } }));
+          setTimeout(() => {
+            window.location.href = '/cart';
+          }, 400);
+          return true;
+        } else {
+          // If addon variant failed (e.g. invalid addon variant ID), inject properties into form and fallback
+          let previewInput = form.querySelector('.podifai-preview-input');
+          if (!previewInput) {
+            previewInput = document.createElement('input');
+            previewInput.type = 'hidden';
+            previewInput.name = 'properties[Customization Preview]';
+            previewInput.className = 'podifai-preview-input';
+            form.appendChild(previewInput);
+          }
+          previewInput.value = fullMergedSnapshot;
+
+          for (const [k, v] of Object.entries(mainItemProperties)) {
+            if (k !== 'Customization Preview') {
+              let propInput = form.querySelector(`input[name="properties[${k}]"]`);
+              if (!propInput) {
+                propInput = document.createElement('input');
+                propInput.type = 'hidden';
+                propInput.name = `properties[${k}]`;
+                form.appendChild(propInput);
+              }
+              propInput.value = typeof v === 'object' ? JSON.stringify(v) : v;
+            }
+          }
+          return false;
+        }
+      } catch (err) {
+        console.error('Add to cart bundle error:', err);
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalBtnHTML;
+        }
+        return false;
+      }
     }
 
-    document.addEventListener('submit', (e) => {
+    // Intercept Form Submit with Bundled Multi-Item AJAX
+    document.addEventListener('submit', async (e) => {
       const form = e.target;
       if (form && (form.matches('form[action*="/cart/add"]') || form.matches('form[data-type="add-to-cart-form"]') || form.id === 'product-form')) {
-        captureCustomizationState();
+        e.preventDefault();
+        const success = await handleCustomAddToCart(form);
+        if (!success) {
+          form.submit();
+        }
       }
     }, true);
 
     window.PodifaiCustomizer = {
-      capturePreview: captureCustomizationState,
+      updatePrice: updateDynamicPrice,
       getStage: () => stage
     };
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => {
         initKonvaOverlay();
-        updateAlphabetGridImages();
+        filterCharacterPatchesGrid();
+        updateAlphabetGrid();
+        renderEmbroideryLinesUI();
+        updateActiveHeaderLabels();
+        updateDynamicPrice();
       });
     } else {
       initKonvaOverlay();
-      updateAlphabetGridImages();
+      filterCharacterPatchesGrid();
+      updateAlphabetGrid();
+      renderEmbroideryLinesUI();
+      updateActiveHeaderLabels();
+      updateDynamicPrice();
     }
   })();
 </script>

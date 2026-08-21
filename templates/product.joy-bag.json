@@ -1,0 +1,25 @@
+{
+  "sections": {
+    "main": {
+      "type": "product",
+      "blocks": {
+        "podifai_customizer": {
+          "type": "podifai-customizer",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "podifai_customizer"
+      ],
+      "settings": {
+        "heading_color": "#2b2b2b",
+        "price_color": "#555555",
+        "accent_color": "#108A48",
+        "body_text_color": "#666666"
+      }
+    }
+  },
+  "order": [
+    "main"
+  ]
+}
