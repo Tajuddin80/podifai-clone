@@ -1,3 +1,8 @@
+{% if product.tags contains 'addon' or product.type == 'Addon' or product.tags contains 'hidden' %}
+  <script>
+    window.location.href = "{{ routes.root_url | default: '/' }}";
+  </script>
+{% endif %}
 {% comment %}
   Atelier / Joy Bag Custom Product Section
   Matches exact layout and green accent theme from reference screenshots.
@@ -13,11 +18,18 @@
   <!-- Left Side: Single Variant Image Media Gallery & Konva Canvas Overlay -->
   <div class="product-media-column">
     <div class="product-images" id="product-media-gallery">
-      {% assign first_image = product.selected_or_first_available_variant.featured_image | default: product.featured_image %}
-      
+      {% assign selected_img = product.selected_or_first_available_variant.featured_image | default: product.selected_or_first_available_variant.featured_media | default: product.featured_image | default: product.images.first %}
+      {% assign active_idx = 0 %}
+      {% for img in product.images %}
+        {% if selected_img != blank and img.id == selected_img.id %}
+          {% assign active_idx = forloop.index0 %}
+          {% break %}
+        {% endif %}
+      {% endfor %}
+
       {% for image in product.images %}
         <div
-          class="product-image-wrapper {% if image.id == first_image.id or forloop.first and first_image == blank %}active{% else %}hidden{% endif %}"
+          class="product-image-wrapper {% if forloop.index0 == active_idx %}active{% else %}hidden{% endif %}"
           data-image-id="{{ image.id }}"
           data-alt="{{ image.alt | escape }}"
         >
@@ -33,6 +45,25 @@
       {% endfor %}
 
       {% if product.images.size == 0 %}
+        {% for media in product.media %}
+          <div
+            class="product-image-wrapper {% if forloop.first %}active{% else %}hidden{% endif %}"
+            data-image-id="{{ media.id }}"
+            data-alt="{{ media.alt | escape }}"
+          >
+            <img
+              src="{{ media | image_url: width: 1200 }}"
+              alt="{{ media.alt | default: product.title | escape }}"
+              class="product-main-image"
+              loading="eager"
+              width="1200"
+              height="1200"
+            >
+          </div>
+        {% endfor %}
+      {% endif %}
+
+      {% if product.images.size == 0 and product.media.size == 0 %}
         <div class="product-image-wrapper active">
           <img
             src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=1000&q=80"
@@ -85,7 +116,7 @@
             </div>
 
             {% if downcase_name == 'color' or downcase_name == 'colour' %}
-              <!-- Color Swatches with Checkmark & Dynamic Image Switching -->
+              <!-- Color Swatches with Smart Color Detection & Dynamic Image Switching -->
               <div class="color-circle-swatches">
                 {% for value in option.values %}
                   {% assign matched_v = nil %}
@@ -95,7 +126,40 @@
                       {% break %}
                     {% endif %}
                   {% endfor %}
-                  {% assign img_url = matched_v.featured_image | default: product.featured_image %}
+                  {% assign img_url = matched_v.featured_media | default: matched_v.featured_image | default: product.featured_image %}
+
+                  {% assign val_down = value | downcase %}
+                  {% assign bg_color = value.swatch.color %}
+                  {% if bg_color == blank %}
+                    {% if val_down contains 'butter' or val_down contains 'cream' %}
+                      {% assign bg_color = '#F5F2DC' %}
+                    {% elsif val_down contains 'bubblegum' or val_down contains 'bubble' %}
+                      {% assign bg_color = '#FF69B4' %}
+                    {% elsif val_down contains 'jet' or val_down contains 'black' %}
+                      {% assign bg_color = '#1A1A1A' %}
+                    {% elsif val_down contains 'electric' or val_down contains 'orange' %}
+                      {% assign bg_color = '#FF5722' %}
+                    {% elsif val_down contains 'sky' or val_down contains 'blue' %}
+                      {% assign bg_color = '#87CEEB' %}
+                    {% elsif val_down contains 'lavender' or val_down contains 'purple' %}
+                      {% assign bg_color = '#C8A2C8' %}
+                    {% elsif val_down contains 'pink' %}
+                      {% assign bg_color = '#FFB6C1' %}
+                    {% elsif val_down contains 'white' %}
+                      {% assign bg_color = '#FFFFFF' %}
+                    {% elsif val_down contains 'green' %}
+                      {% assign bg_color = '#4CAF50' %}
+                    {% elsif val_down contains 'yellow' %}
+                      {% assign bg_color = '#FFEB3B' %}
+                    {% elsif val_down contains 'red' %}
+                      {% assign bg_color = '#E53935' %}
+                    {% elsif val_down contains 'grey' or val_down contains 'gray' %}
+                      {% assign bg_color = '#9E9E9E' %}
+                    {% else %}
+                      {% assign bg_color = val_down | split: ' ' | last %}
+                    {% endif %}
+                  {% endif %}
+
                   <button
                     type="button"
                     class="color-swatch-btn {% if option.selected_value == value or forloop.first %}active{% endif %}"
@@ -104,7 +168,7 @@
                     data-variant-id="{{ matched_v.id }}"
                     data-image-id="{{ img_url.id }}"
                     data-image-url="{{ img_url | image_url: width: 1200 }}"
-                    style="background-color: {{ value | downcase }};"
+                    style="background-color: {{ bg_color }}; {% if value.swatch.image %}background-image: url('{{ value.swatch.image | image_url: width: 64 }}'); background-size: cover;{% endif %}"
                     title="{{ value }}"
                   >
                     <span class="color-swatch-check">✓</span>
@@ -270,17 +334,24 @@
     height: 100%;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.3s ease, visibility 0.3s ease;
-    display: flex;
+    display: none;
+    transition: opacity 0.25s ease;
     align-items: center;
     justify-content: center;
     padding: 0;
   }
 
   .product-image-wrapper.active {
-    opacity: 1;
-    visibility: visible;
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
     z-index: 1;
+  }
+
+  .product-image-wrapper.hidden {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
   }
 
   .product-main-image {

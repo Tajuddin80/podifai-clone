@@ -1,0 +1,510 @@
+{% comment %}
+  Atelier / Podifai Customizer Cart Section
+  Supports:
+  1. Nested Customization Addon Display (child row with indent indicator).
+  2. Anti-Removal & Auto-Sync Engine (Addons cannot be removed separately; deleting parent removes addons).
+  3. Customization Preview Thumbnail & Breakdown.
+{% endcomment %}
+
+<div class="podifai-cart-container">
+  <h1 class="podifai-cart-title">{{ 'cart.title' | t | default: 'Your Shopping Cart' }}</h1>
+
+  {% if cart.item_count > 0 %}
+    <form action="{{ routes.cart_url }}" method="post" class="podifai-cart-form" id="podifai-cart-form">
+      <div class="podifai-cart-table-wrapper">
+        <table class="podifai-cart-table">
+          <thead>
+            <tr>
+              <th class="cart-th-product">Product</th>
+              <th class="cart-th-price">Price</th>
+              <th class="cart-th-qty">Quantity</th>
+              <th class="cart-th-total">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in cart.items %}
+              {% assign is_addon = false %}
+              {% if item.properties._parent_item != blank or item.properties['Addon Type'] != blank %}
+                {% assign is_addon = true %}
+              {% endif %}
+
+              <tr
+                class="podifai-cart-row {% if is_addon %}is-addon-row{% endif %}"
+                data-line-key="{{ item.key }}"
+                data-line-index="{{ forloop.index }}"
+                data-is-addon="{{ is_addon }}"
+                data-parent-item="{{ item.properties._parent_item | escape }}"
+              >
+                <td class="podifai-cart-product-col">
+                  <div class="podifai-cart-item-flex {% if is_addon %}is-addon-flex{% endif %}">
+                    {% if is_addon %}
+                      <div class="podifai-addon-indicator">↳</div>
+                    {% endif %}
+
+                    <div class="podifai-cart-item-thumb">
+                      {% if item.properties['Customization Preview'] != blank %}
+                        <img
+                          src="{{ item.properties['Customization Preview'] }}"
+                          alt="{{ item.product.title | escape }}"
+                          class="podifai-cart-custom-img"
+                          width="90"
+                          height="90"
+                        >
+                      {% elsif item.properties['_Customization Preview'] != blank %}
+                        <img
+                          src="{{ item.properties['_Customization Preview'] }}"
+                          alt="{{ item.product.title | escape }}"
+                          class="podifai-cart-custom-img"
+                          width="90"
+                          height="90"
+                        >
+                      {% elsif item.image != blank %}
+                        <img
+                          src="{{ item.image | image_url: width: 200 }}"
+                          alt="{{ item.title | escape }}"
+                          class="podifai-cart-img"
+                          width="90"
+                          height="90"
+                        >
+                      {% else %}
+                        <div class="podifai-cart-no-img">✨</div>
+                      {% endif %}
+                    </div>
+
+                    <div class="podifai-cart-item-info">
+                      {% if is_addon %}
+                        <span class="podifai-cart-addon-badge">Customization Surcharge</span>
+                        <div class="podifai-cart-item-title">{{ item.product.title }}</div>
+                        {% if item.properties['Addon Type'] != blank %}
+                          <div class="podifai-addon-type-note">{{ item.properties['Addon Type'] }}</div>
+                        {% endif %}
+                      {% else %}
+                        <a href="{{ item.url }}" class="podifai-cart-item-title">{{ item.product.title }}</a>
+                        {% unless item.product.has_only_default_variant %}
+                          <div class="podifai-cart-variant-title">{{ item.variant.title }}</div>
+                        {% endunless %}
+                      {% endif %}
+
+                      <!-- Line Item Customization Properties -->
+                      {% if item.properties.size > 0 and is_addon == false %}
+                        <div class="podifai-cart-properties">
+                          {% for prop in item.properties %}
+                            {% assign prop_first_char = prop.first | slice: 0 %}
+                            {% unless prop_first_char == '_' or prop.first == 'Customization Preview' %}
+                              {% if prop.last != blank %}
+                                <div class="podifai-cart-prop">
+                                  <span class="prop-key">{{ prop.first }}:</span>
+                                  <span class="prop-val">{{ prop.last }}</span>
+                                </div>
+                              {% endif %}
+                            {% endunless %}
+                          {% endfor %}
+                        </div>
+                      {% endif %}
+
+                      <!-- Remove Link (Only shown on parent items; hidden on child addons) -->
+                      {% unless is_addon %}
+                        <div class="podifai-cart-remove-wrap">
+                          <a href="{{ item.url_to_remove }}" class="podifai-cart-remove-link" data-remove-key="{{ item.key }}">✕ Remove</a>
+                        </div>
+                      {% else %}
+                        <div class="podifai-addon-locked-note">Locked to customization</div>
+                      {% endunless %}
+                    </div>
+                  </div>
+                </td>
+
+                <td class="podifai-cart-price-col">
+                  <span class="podifai-cart-price">{{ item.final_price | money }}</span>
+                </td>
+
+                <td class="podifai-cart-qty-col">
+                  <div class="podifai-cart-qty-box">
+                    {% if is_addon %}
+                      <span class="podifai-addon-qty-text">{{ item.quantity }}</span>
+                      <input type="hidden" name="updates[]" value="{{ item.quantity }}" class="podifai-addon-qty-hidden">
+                    {% else %}
+                      <input
+                        type="number"
+                        name="updates[]"
+                        id="updates_{{ item.key }}"
+                        value="{{ item.quantity }}"
+                        min="0"
+                        class="podifai-cart-qty-input"
+                      >
+                    {% endif %}
+                  </div>
+                </td>
+
+                <td class="podifai-cart-total-col">
+                  <span class="podifai-cart-line-total">{{ item.final_line_price | money }}</span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="podifai-cart-footer">
+        <div class="podifai-cart-subtotal-box">
+          <div class="podifai-subtotal-row">
+            <span class="podifai-subtotal-label">Subtotal:</span>
+            <span class="podifai-subtotal-value">{{ cart.total_price | money_with_currency }}</span>
+          </div>
+          <p class="podifai-cart-taxes-note">Taxes and shipping calculated at checkout.</p>
+          <div class="podifai-cart-actions">
+            <input type="submit" name="update" class="podifai-cart-btn-update" value="Update Cart">
+            <button type="submit" name="checkout" class="podifai-cart-btn-checkout">PROCEED TO CHECKOUT • {{ cart.total_price | money }}</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  {% else %}
+    <div class="podifai-cart-empty">
+      <p class="podifai-cart-empty-text">Your shopping cart is currently empty.</p>
+      <a href="{{ routes.all_products_collection_url | default: '/' }}" class="podifai-cart-btn-continue">Continue Shopping</a>
+    </div>
+  {% endif %}
+</div>
+
+<style>
+  .podifai-cart-container {
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 0 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  .podifai-cart-title {
+    font-family: Georgia, serif;
+    font-size: 2.2rem;
+    font-weight: normal;
+    color: #1a1a1a;
+    margin-bottom: 28px;
+  }
+
+  .podifai-cart-table-wrapper {
+    overflow-x: auto;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #ffffff;
+  }
+
+  .podifai-cart-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .podifai-cart-table th {
+    background: #f9fafb;
+    padding: 14px 18px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #4b5563;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .podifai-cart-row {
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .podifai-cart-row.is-addon-row {
+    background: #f9fdfa;
+    border-left: 3px solid var(--podifai-green, #108A48);
+  }
+
+  .podifai-cart-row td {
+    padding: 18px;
+    vertical-align: middle;
+  }
+
+  .podifai-cart-item-flex {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .podifai-cart-item-flex.is-addon-flex {
+    padding-left: 12px;
+  }
+
+  .podifai-addon-indicator {
+    font-size: 1.35rem;
+    font-weight: bold;
+    color: var(--podifai-green, #108A48);
+  }
+
+  .podifai-addon-badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    background: #dcfce7;
+    color: var(--podifai-green, #108A48);
+    padding: 2px 6px;
+    border-radius: 4px;
+    width: fit-content;
+    margin-bottom: 4px;
+  }
+
+  .podifai-addon-type-note {
+    font-size: 0.8rem;
+    color: #4b5563;
+  }
+
+  .podifai-addon-locked-note {
+    font-size: 0.72rem;
+    color: #9ca3af;
+    font-style: italic;
+    margin-top: 4px;
+  }
+
+  .podifai-addon-qty-text {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #4b5563;
+  }
+
+  .podifai-cart-item-thumb {
+    width: 90px;
+    height: 90px;
+    border-radius: 6px;
+    border: 1px solid #e5e7eb;
+    overflow: hidden;
+    background: #fafafa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .podifai-cart-custom-img,
+  .podifai-cart-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .podifai-cart-no-img {
+    font-size: 1.8rem;
+  }
+
+  .podifai-cart-item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .podifai-cart-item-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    text-decoration: none;
+  }
+
+  .podifai-cart-item-title:hover {
+    color: var(--podifai-green, #108A48);
+  }
+
+  .podifai-cart-variant-title {
+    font-size: 0.82rem;
+    color: #6b7280;
+  }
+
+  .podifai-cart-properties {
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .podifai-cart-prop {
+    font-size: 0.78rem;
+    color: #4b5563;
+  }
+
+  .podifai-cart-prop .prop-key {
+    font-weight: 600;
+    color: var(--podifai-green, #108A48);
+  }
+
+  .podifai-cart-remove-wrap {
+    margin-top: 6px;
+  }
+
+  .podifai-cart-remove-link {
+    font-size: 0.78rem;
+    color: #9ca3af;
+    text-decoration: none;
+  }
+
+  .podifai-cart-remove-link:hover {
+    color: #ef4444;
+  }
+
+  .podifai-cart-price,
+  .podifai-cart-line-total {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+
+  .podifai-cart-qty-input {
+    width: 54px;
+    padding: 6px;
+    text-align: center;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 0.9rem;
+  }
+
+  .podifai-cart-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 24px;
+  }
+
+  .podifai-cart-subtotal-box {
+    width: 100%;
+    max-width: 420px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 24px;
+  }
+
+  .podifai-subtotal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 8px;
+  }
+
+  .podifai-subtotal-value {
+    color: var(--podifai-green, #108A48);
+  }
+
+  .podifai-cart-taxes-note {
+    font-size: 0.8rem;
+    color: #6b7280;
+    margin-bottom: 20px;
+  }
+
+  .podifai-cart-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .podifai-cart-btn-checkout {
+    width: 100%;
+    height: 48px;
+    background: var(--podifai-green, #108A48);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+  }
+
+  .podifai-cart-btn-checkout:hover {
+    opacity: 0.9;
+  }
+
+  .podifai-cart-btn-update {
+    width: 100%;
+    height: 38px;
+    background: #f3f4f6;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .podifai-cart-empty {
+    text-align: center;
+    padding: 60px 20px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+  }
+
+  .podifai-cart-empty-text {
+    font-size: 1.1rem;
+    color: #4b5563;
+    margin-bottom: 20px;
+  }
+
+  .podifai-cart-btn-continue {
+    display: inline-block;
+    padding: 12px 24px;
+    background: var(--podifai-green, #108A48);
+    color: #ffffff;
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+</style>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    // Auto-Sync Removal: When a parent product is removed, remove its attached addons
+    document.querySelectorAll('.podifai-cart-remove-link').forEach((link) => {
+      link.addEventListener('click', async (e) => {
+        const row = link.closest('.podifai-cart-row');
+        if (!row) return;
+
+        const isAddon = row.dataset.isAddon === 'true';
+        if (isAddon) return; // Addons cannot be removed directly
+
+        const removeKey = link.dataset.removeKey;
+        // Check if there are addon rows attached to this cart
+        const addonRows = document.querySelectorAll('.podifai-cart-row.is-addon-row');
+        
+        if (addonRows.length > 0) {
+          e.preventDefault();
+          try {
+            // Remove parent item and all attached addons in a single /cart/update call
+            const updatesPayload = {};
+            updatesPayload[removeKey] = 0;
+            addonRows.forEach((ar) => {
+              const addonKey = ar.dataset.lineKey;
+              if (addonKey) {
+                updatesPayload[addonKey] = 0;
+              }
+            });
+
+            await fetch('/cart/update.js', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({ updates: updatesPayload })
+            });
+
+            window.location.reload();
+          } catch (err) {
+            window.location.href = link.href;
+          }
+        }
+      });
+    });
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Atelier Custom Cart",
+  "settings": []
+}
+{% endschema %}

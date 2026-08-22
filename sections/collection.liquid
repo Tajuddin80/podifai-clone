@@ -10,6 +10,9 @@
 <div class="collection-products">
   {% paginate collection.products by 20 %}
     {% for product in collection.products %}
+      {% if product.tags contains 'addon' or product.type == 'Addon' or product.tags contains 'hidden' %}
+        {% continue %}
+      {% endif %}
       <div class="collection-product">
         {% if product.featured_image %}
           {% render 'image',

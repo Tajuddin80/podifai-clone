@@ -43,6 +43,7 @@
     id="podifai-customizer-config"
     data-enable-addon="{{ custom_settings.enable_addon_surcharges }}"
     data-currency-symbol="{{ currency_symbol }}"
+    data-base-price="{{ product.selected_or_first_available_variant.price | default: product.price | money_without_currency | remove: ',' }}"
     data-patch-price="{{ patch_unit_price }}"
     data-patch-addon-variant="{{ patch_addon_variant_id }}"
     data-embroidery-price="{{ embroidery_unit_price }}"
@@ -1101,10 +1102,13 @@
       const priceEl = document.getElementById('podifai-product-price');
       const priceDisplayEl = document.getElementById('podifai-price-display');
       const btnPriceDisplayEl = document.getElementById('podifai-btn-price-display');
+      const configEl = document.getElementById('podifai-customizer-config');
 
       let rawBase = 0;
       if (priceEl && priceEl.dataset.basePrice) {
         rawBase = parseFloat(priceEl.dataset.basePrice) || 0;
+      } else if (configEl && configEl.dataset.basePrice) {
+        rawBase = parseFloat(configEl.dataset.basePrice) || 0;
       }
 
       const basePrice = rawBase > 1000 ? (rawBase / 100) : rawBase;
@@ -1998,19 +2002,29 @@
       // 2. Upload to Cloudinary if configured, otherwise cleanly hide raw base64 from checkout
       let previewImageUrl = await uploadPreviewToCloudinary(fullMergedSnapshot);
 
-      const mainItemProperties = {
-        'Customization Breakdown': `${priceInfo.patchCount || 0} Patches (+${CURRENCY_SYMBOL}${(priceInfo.patchTotal || 0).toFixed(2)}), ${priceInfo.activeEmbroideryCount || 0} Embroidery (+${CURRENCY_SYMBOL}${(priceInfo.embroideryTotal || 0).toFixed(2)})`,
-        'Total Custom Price': priceInfo.formattedPrice || `${CURRENCY_SYMBOL}${(priceInfo.grandTotal || 0).toFixed(2)}`,
-        'Base Product Price': `${CURRENCY_SYMBOL}${(priceInfo.basePrice || 0).toFixed(2)}`
-      };
+      // Prepare clean line item properties
+      const mainItemProperties = {};
+
+      if (priceInfo.patchCount > 0 || priceInfo.activeEmbroideryCount > 0) {
+        mainItemProperties['Customization'] = `${priceInfo.patchCount || 0} Patches, ${priceInfo.activeEmbroideryCount || 0} Embroidery`;
+      }
+
+      // Add clean readable embroidery lines if present
+      embroideryLines.forEach((line, idx) => {
+        if (line.text && line.text.trim() !== '') {
+          mainItemProperties[`Embroidery ${idx + 1}`] = `${line.text} (${line.font.split(',')[0].replace(/'/g, '')}, ${line.color})`;
+        }
+      });
+
+      // Technical properties prefixed with `_` to keep Cart & Checkout UI clean and responsive
+      mainItemProperties['_Customization Breakdown'] = `${priceInfo.patchCount || 0} Patches (+${CURRENCY_SYMBOL}${(priceInfo.patchTotal || 0).toFixed(2)}), ${priceInfo.activeEmbroideryCount || 0} Embroidery (+${CURRENCY_SYMBOL}${(priceInfo.embroideryTotal || 0).toFixed(2)})`;
+      mainItemProperties['_Total Custom Price'] = priceInfo.formattedPrice || `${CURRENCY_SYMBOL}${(priceInfo.grandTotal || 0).toFixed(2)}`;
+      mainItemProperties['_Base Product Price'] = `${CURRENCY_SYMBOL}${(priceInfo.basePrice || 0).toFixed(2)}`;
 
       if (previewImageUrl) {
-        // If uploaded to Cloudinary, show the clean, clickable link on checkout & admin order
         mainItemProperties['Customization Preview'] = previewImageUrl;
-        mainItemProperties['_Preview Data'] = fullMergedSnapshot;
       } else {
-        // If Cloudinary is not yet configured, hide the raw base64 from checkout by prefixing with underscore `_`
-        mainItemProperties['_Customization Preview'] = fullMergedSnapshot;
+        mainItemProperties['Customization Preview'] = fullMergedSnapshot;
       }
 
       if (selectedPatches.length > 0) {
