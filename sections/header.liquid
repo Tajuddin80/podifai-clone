@@ -27,35 +27,101 @@
 </header>
 
 {% stylesheet %}
-  header {
-    height: 5rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  /* Clean, Minimal Native Header Cart Count */
+  #header-component a[href*="/cart"],
+  .header-actions__action--cart,
+  header .header__icons a[href*="/cart"] {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
   }
-  header a {
-    position: relative;
-    text-decoration: none;
-    color: var(--color-foreground);
-    display: flex;
-    align-items: center;
-    justify-content: center;
+
+  #header-component a[href*="/cart"] sup,
+  .header-actions__action--cart sup,
+  header .header__icons a[href*="/cart"] sup {
+    position: absolute !important;
+    top: -2px !important;
+    left: 100% !important;
+    right: auto !important;
+    margin-left: 2px !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    color: var(--color-foreground, #111111) !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    line-height: 1 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    min-width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: inline-block !important;
   }
-  header a sup {
-    position: absolute;
-    left: 100%;
-    overflow: hidden;
-    max-width: var(--page-margin);
-  }
-  header svg {
-    width: 2rem;
-  }
-  header .header__menu,
-  header .header__icons {
-    display: flex;
-    gap: 1rem;
+
+  #cart-bubble-text,
+  .cart-bubble__text {
+    color: var(--color-foreground, #111111) !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
+    background: transparent !important;
   }
 {% endstylesheet %}
+
+
+
+
+<script>
+  (function() {
+    function refreshHeaderCartCount() {
+      fetch('/cart.js')
+        .then((res) => res.json())
+        .then((cart) => {
+          if (!cart || !cart.items) return;
+          
+          let mainItemCount = 0;
+          cart.items.forEach((it) => {
+            const t = (it.title || '').toLowerCase();
+            const h = (it.handle || '').toLowerCase();
+            const p = it.properties || {};
+            const isAddon = t.includes('addon') || t.includes('surcharge') || h.includes('addon') || p['Addon Type'] || p['_parent_item'];
+            if (!isAddon) {
+              mainItemCount += it.quantity;
+            }
+          });
+
+          // Target ONLY the single header cart icon's sup
+          const headerCartSup = document.querySelector(
+            '#header-component a[href*="/cart"] sup, .header-actions__action--cart sup, header .header__icons a[href*="/cart"] sup, #header-component sup'
+          );
+
+          if (headerCartSup) {
+            if (mainItemCount > 0) {
+              headerCartSup.innerText = mainItemCount;
+              headerCartSup.removeAttribute('hidden');
+              headerCartSup.style.display = 'inline-block';
+            } else {
+              headerCartSup.setAttribute('hidden', '');
+              headerCartSup.style.display = 'none';
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', refreshHeaderCartCount);
+    } else {
+      refreshHeaderCartCount();
+    }
+
+    document.addEventListener('cart:updated', () => setTimeout(refreshHeaderCartCount, 150));
+    document.addEventListener('cart:refresh', () => setTimeout(refreshHeaderCartCount, 150));
+    window.addEventListener('cart:updated', () => setTimeout(refreshHeaderCartCount, 150));
+  })();
+</script>
+
+
 
 {% schema %}
 {

@@ -8,7 +8,13 @@
   5. Multi-Text Embroidery System with responsive normalized canvas locking.
 {% endcomment %}
 
-{% assign customizer_block = block | default: section.blocks | where: "type", "podifai-customizer" | first %}
+{% assign customizer_block = block %}
+{% if customizer_block == nil %}
+  {% assign customizer_block = section.blocks | where: "type", "atelier-customizer" | first %}
+{% endif %}
+{% if customizer_block == nil %}
+  {% assign customizer_block = section.blocks | where: "type", "podifai-customizer" | first %}
+{% endif %}
 {% assign custom_settings = customizer_block.settings %}
 {% assign currency_symbol = custom_settings.currency_symbol | default: "RM" %}
 
@@ -24,7 +30,7 @@
 {% assign embroidery_addon_variant = embroidery_addon_prod.selected_or_first_available_variant | default: embroidery_addon_prod.variants.first %}
 {% assign embroidery_addon_variant_id = embroidery_addon_variant.id | default: custom_settings.embroidery_addon_variant_id %}
 {% assign embroidery_unit_price = embroidery_addon_prod.price | money_without_currency | default: custom_settings.embroidery_unit_price | default: "20.00" %}
-{% assign embroidery_heading_text = custom_settings.embroidery_heading_text | default: "4. Select Embroidery (optional)" %}
+{% assign embroidery_heading_text = custom_settings.embroidery_heading_text | default: "Select Embroidery (optional)" %}
 {% assign text_input_label_text = custom_settings.text_input_label_text | default: "Enter Text (Up to 10 characters):" %}
 
 {% assign show_default_char = custom_settings.show_default_char_categories %}
@@ -84,39 +90,13 @@
             {% assign char_category_blocks = section.blocks | where: "type", "character_category" %}
             {% assign has_custom_char_cats = false %}
 
-            <!-- Check if Custom Character Categories are enabled in Unified Block -->
-            {% if custom_settings.enable_char_cat_1 and custom_settings.char_cat_1_title != blank %}
-              {% assign has_custom_char_cats = true %}
-              <button
-                type="button"
-                class="podifai-pill-btn active"
-                data-char-cat="custom-char-1"
-                data-label="{{ custom_settings.char_cat_1_title | escape }}"
-              >
-                {{ custom_settings.char_cat_1_title }}
-              </button>
-            {% endif %}
-
-            {% if custom_settings.enable_char_cat_2 and custom_settings.char_cat_2_title != blank %}
-              {% assign has_custom_char_cats = true %}
-              <button
-                type="button"
-                class="podifai-pill-btn {% unless custom_settings.enable_char_cat_1 %}active{% endunless %}"
-                data-char-cat="custom-char-2"
-                data-label="{{ custom_settings.char_cat_2_title | escape }}"
-              >
-                {{ custom_settings.char_cat_2_title }}
-              </button>
-            {% endif %}
-
-            <!-- Check if Custom Category Blocks are added -->
             {% if char_category_blocks.size > 0 %}
               {% for cb in char_category_blocks %}
                 {% assign has_custom_char_cats = true %}
-                {% assign cat_id = cb.settings.cat_id | default: cb.id %}
+                {% assign cat_id = cb.settings.title | handleize | default: cb.id %}
                 <button
                   type="button"
-                  class="podifai-pill-btn {% if forloop.first and has_custom_char_cats == false %}active{% endif %}"
+                  class="podifai-pill-btn {% if forloop.first %}active{% endif %}"
                   data-char-cat="{{ cat_id }}"
                   data-label="{{ cb.settings.title | escape }}"
                   {{ cb.shopify_attributes }}
@@ -126,8 +106,8 @@
               {% endfor %}
             {% endif %}
 
-            <!-- Default Categories (Category 1 and Category 2) ONLY shown if show_default_char is true AND NO custom categories added -->
-            {% if show_default_char and has_custom_char_cats == false %}
+            <!-- Fallback built-in categories if no custom category blocks are added -->
+            {% if has_custom_char_cats == false %}
               <button type="button" class="podifai-pill-btn active" data-char-cat="cat-1" data-label="Category 1">Category 1</button>
               <button type="button" class="podifai-pill-btn" data-char-cat="cat-2" data-label="Category 2">Category 2</button>
             {% endif %}
@@ -181,28 +161,58 @@
               {% endfor %}
             {% endif %}
 
-            <!-- Character Category Blocks (if added) -->
+            <!-- Character Category Blocks (Metafield & Manual Uploads) -->
             {% if char_category_blocks.size > 0 %}
               {% for cb in char_category_blocks %}
-                {% assign cat_id = cb.settings.cat_id | default: cb.id %}
-                {% for i in (1..10) %}
-                  {% assign img_key = 'img_' | append: i %}
-                  {% if cb.settings[img_key] != blank %}
-                    {% assign img_src = cb.settings[img_key] | image_url: width: 200 %}
+                {% assign cat_id = cb.settings.title | handleize | default: cb.id %}
+                
+                {% assign mf_key = cb.settings.metafield_key | remove: 'custom.' | strip %}
+                {% assign patch_files = nil %}
+                {% if mf_key != blank %}
+                  {% assign patch_files = product.metafields.custom[mf_key].value | default: product.metafields.custom[mf_key] %}
+                {% endif %}
+                {% if patch_files == blank %}
+                  {% assign patch_files = product.metafields.custom.category_1_patches.value | default: product.metafields.custom.category_1_patches %}
+                {% endif %}
+
+                {% if patch_files != blank %}
+                  {% for file in patch_files %}
+                    {% assign img_src = file | image_url: width: 400 %}
                     <button
                       type="button"
                       class="podifai-patch-item"
                       data-char-category="{{ cat_id }}"
-                      data-patch-id="char-{{ cb.id }}-{{ i }}"
+                      data-patch-id="char-mf-{{ cb.id }}-{{ forloop.index }}"
                       data-patch-type="character"
-                      data-patch-name="{{ cb.settings.title }} #{{ i }}"
+                      data-patch-name="{{ file.alt | default: cb.settings.title | append: ' #' | append: forloop.index }}"
                       data-patch-img="{{ img_src }}"
+                      title="{{ file.alt | default: cb.settings.title }}"
                     >
-                      <img src="{{ img_src }}" alt="Patch {{ i }}" loading="lazy" width="48" height="48">
+                      <img src="{{ img_src }}" alt="{{ file.alt | default: 'Patch' }}" loading="lazy" width="48" height="48">
                       <span class="podifai-patch-badge"></span>
                     </button>
-                  {% endif %}
-                {% endfor %}
+                  {% endfor %}
+                {% else %}
+                  {% for i in (1..10) %}
+                    {% assign img_key = 'img_' | append: i %}
+                    {% if cb.settings[img_key] != blank %}
+                      {% assign img_src = cb.settings[img_key] | image_url: width: 200 %}
+                      <button
+                        type="button"
+                        class="podifai-patch-item"
+                        data-char-category="{{ cat_id }}"
+                        data-patch-id="char-{{ cb.id }}-{{ i }}"
+                        data-patch-type="character"
+                        data-patch-name="{{ cb.settings.title }} #{{ i }}"
+                        data-patch-img="{{ img_src }}"
+                        title="{{ cb.settings.title }}"
+                      >
+                        <img src="{{ img_src }}" alt="Patch {{ i }}" loading="lazy" width="48" height="48">
+                        <span class="podifai-patch-badge"></span>
+                      </button>
+                    {% endif %}
+                  {% endfor %}
+                {% endif %}
               {% endfor %}
             {% endif %}
 
@@ -366,7 +376,7 @@
             {% if alphabet_blocks.size > 0 %}
               {% for ablock in alphabet_blocks %}
                 {% assign has_custom_alpha_cats = true %}
-                {% assign cat_id = ablock.settings.cat_id | default: ablock.id %}
+                {% assign cat_id = ablock.settings.title | handleize | default: ablock.id %}
                 <button
                   type="button"
                   class="podifai-pill-btn {% if forloop.first and has_custom_alpha_cats == false %}active{% endif %}"
@@ -459,34 +469,79 @@
               {% endfor %}
             {% endif %}
 
-            <!-- Alphabet Category Blocks Letters (if added separately) -->
+            <!-- Alphabet Category Blocks Letters (Metafield & Manual Uploads) -->
             {% if alphabet_blocks.size > 0 %}
               {% for ablock in alphabet_blocks %}
-                {% assign cat_id = ablock.settings.cat_id | default: ablock.id %}
-                {% for letter in alphabet %}
-                  {% assign img_key = 'img_' | append: letter %}
-                  {% assign custom_img = ablock.settings[img_key] %}
-                  <button
-                    type="button"
-                    class="podifai-letter-item"
-                    data-letter-category="{{ cat_id }}"
-                    data-letter-cat-label="{{ ablock.settings.title | escape }}"
-                    data-letter="{{ letter }}"
-                    {% if custom_img != blank %}
-                      data-custom-img="{{ custom_img | image_url: width: 200 }}"
-                    {% endif %}
-                  >
-                    <div class="podifai-letter-wrapper">
-                      <img
-                        src="{% if custom_img != blank %}{{ custom_img | image_url: width: 200 }}{% endif %}"
-                        alt="{{ letter }}"
-                        class="podifai-letter-img"
-                        loading="lazy"
-                      >
-                    </div>
-                    <span class="podifai-patch-badge"></span>
-                  </button>
-                {% endfor %}
+                {% assign cat_id = ablock.settings.title | handleize | default: ablock.id %}
+                
+                {% assign mf_key = ablock.settings.metafield_key | remove: 'custom.' | strip %}
+                {% assign alpha_files = nil %}
+                {% if mf_key != blank %}
+                  {% assign alpha_files = product.metafields.custom[mf_key].value | default: product.metafields.custom[mf_key] %}
+                {% endif %}
+
+                {% comment %} Fallback checks {% endcomment %}
+                {% if alpha_files == blank %}
+                  {% assign alpha_files = product.metafields.custom.black_capital_letters.value | default: product.metafields.custom.black_capital_letters %}
+                {% endif %}
+                {% if alpha_files == blank %}
+                  {% assign alpha_files = product.metafields.custom.alphabet_patches.value | default: product.metafields.custom.alphabet_patches %}
+                {% endif %}
+
+                {% if alpha_files != blank %}
+                  {% assign alphabet_upper = "A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z" | split: "," %}
+                  {% for file in alpha_files %}
+                    {% assign ltr_idx = forloop.index0 %}
+                    {% assign letter_char = file.alt | default: alphabet_upper[ltr_idx] | default: forloop.index %}
+                    {% assign img_src = file | image_url: width: 400 %}
+                    <button
+                      type="button"
+                      class="podifai-letter-item"
+                      data-letter-category="{{ cat_id }}"
+                      data-letter-cat-label="{{ ablock.settings.title | escape }}"
+                      data-letter="{{ letter_char }}"
+                      data-custom-img="{{ img_src }}"
+                      title="{{ letter_char }} ({{ ablock.settings.title }})"
+                    >
+                      <div class="podifai-letter-wrapper">
+                        <img
+                          src="{{ img_src }}"
+                          alt="{{ letter_char }}"
+                          class="podifai-letter-img"
+                          loading="lazy"
+                          width="48"
+                          height="48"
+                        >
+                      </div>
+                      <span class="podifai-patch-badge"></span>
+                    </button>
+                  {% endfor %}
+                {% else %}
+                  {% for letter in alphabet %}
+                    {% assign img_key = 'img_' | append: letter %}
+                    {% assign custom_img = ablock.settings[img_key] %}
+                    <button
+                      type="button"
+                      class="podifai-letter-item"
+                      data-letter-category="{{ cat_id }}"
+                      data-letter-cat-label="{{ ablock.settings.title | escape }}"
+                      data-letter="{{ letter }}"
+                      {% if custom_img != blank %}
+                        data-custom-img="{{ custom_img | image_url: width: 200 }}"
+                      {% endif %}
+                    >
+                      <div class="podifai-letter-wrapper">
+                        <img
+                          src="{% if custom_img != blank %}{{ custom_img | image_url: width: 200 }}{% endif %}"
+                          alt="{{ letter }}"
+                          class="podifai-letter-img"
+                          loading="lazy"
+                        >
+                      </div>
+                      <span class="podifai-patch-badge"></span>
+                    </button>
+                  {% endfor %}
+                {% endif %}
               {% endfor %}
             {% endif %}
 
@@ -1148,12 +1203,29 @@
       };
     }
 
-    // Filter Character Patches by Active Character Category
+    // Filter Character Patches by Active Character Category (Normalized & Robust)
     function filterCharacterPatchesGrid() {
+      const activePill = document.querySelector('#podifai-char-categories .podifai-pill-btn.active') || document.querySelector('#podifai-char-categories .podifai-pill-btn');
+      if (activePill) {
+        currentCharCategory = activePill.dataset.charCat || activePill.dataset.category || activePill.textContent.trim();
+      }
+
       const items = document.querySelectorAll('#podifai-character-patches .podifai-patch-item');
+      if (items.length === 0) return;
+
+      const allPills = document.querySelectorAll('#podifai-char-categories .podifai-pill-btn');
+      if (allPills.length <= 1) {
+        items.forEach((btn) => btn.classList.remove('hidden'));
+        return;
+      }
+
+      const normCurrent = (currentCharCategory || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
       items.forEach((btn) => {
-        const cat = btn.dataset.charCategory;
-        if (!cat || cat === currentCharCategory) {
+        const rawCat = btn.dataset.charCategory || btn.dataset.category || '';
+        const normCat = rawCat.toLowerCase().replace(/[^a-z0-9]/g, '');
+        
+        if (!normCat || !normCurrent || normCat === normCurrent || normCurrent.includes(normCat) || normCat.includes(normCurrent)) {
           btn.classList.remove('hidden');
         } else {
           btn.classList.add('hidden');
@@ -1301,27 +1373,29 @@
 
     // Filter Alphabet Letter Grid & Update Images for Active Alphabet Category
     function updateAlphabetGrid() {
+      const activeAlphaPill = document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active') || document.querySelector('#podifai-alphabet-categories .podifai-pill-btn');
+      if (activeAlphaPill) {
+        currentAlphabetCategory = activeAlphaPill.dataset.cat || activeAlphaPill.dataset.category || activeAlphaPill.textContent.trim();
+      }
+
+      const normCurrent = (currentAlphabetCategory || '').toLowerCase().replace(/[^a-z0-9]/g, '');
       const items = document.querySelectorAll('#podifai-alphabet-grid .podifai-letter-item');
+      const allPills = document.querySelectorAll('#podifai-alphabet-categories .podifai-pill-btn');
+
       items.forEach((btn) => {
-        const cat = btn.dataset.letterCategory;
+        const rawCat = btn.dataset.letterCategory || btn.dataset.category || '';
+        const normCat = rawCat.toLowerCase().replace(/[^a-z0-9]/g, '');
         const letter = btn.dataset.letter;
         const imgEl = btn.querySelector('.podifai-letter-img');
         const customImg = btn.dataset.customImg;
 
-        if (cat) {
-          if (cat === currentAlphabetCategory) {
-            btn.classList.remove('hidden');
-            if (imgEl) {
-              imgEl.src = customImg || getLetterPatchImageUrl(currentAlphabetCategory, letter);
-            }
-          } else {
-            btn.classList.add('hidden');
-          }
-        } else {
+        if (allPills.length <= 1 || !normCat || !normCurrent || normCat === normCurrent || normCurrent.includes(normCat) || normCat.includes(normCurrent)) {
           btn.classList.remove('hidden');
           if (imgEl) {
-            imgEl.src = getLetterPatchImageUrl(currentAlphabetCategory, letter);
+            imgEl.src = customImg || getLetterPatchImageUrl(currentAlphabetCategory, letter);
           }
+        } else {
+          btn.classList.add('hidden');
         }
       });
     }
@@ -1501,13 +1575,28 @@
 
         if (selectedPatches.length > 0) {
           summaryContainer.style.display = 'block';
-          selectedPatches.forEach((p, idx) => {
+          selectedPatches.forEach((p) => {
             const tag = document.createElement('div');
             tag.className = 'podifai-summary-tag';
-            const labelText = p.type === 'character' ? p.letterChar : `${p.categoryLabel || p.category} '${p.letterChar.toUpperCase()}'`;
+            
+            let labelText = '';
+            if (p.type === 'character') {
+              const raw = p.letterChar || '';
+              const m = raw.match(/^(.*?)\s*#(\d+)$/);
+              if (m) {
+                labelText = `${m[1].trim()}, P${m[2]}`;
+              } else {
+                labelText = raw.replace('#', 'P');
+              }
+            } else {
+              const cat = p.categoryLabel || p.category || 'Alphabet';
+              const char = (p.letterChar || '').toUpperCase().replace(/'/g, '');
+              labelText = `${cat}, ${char}`;
+            }
+
             tag.innerHTML = `
               <img src="${p.imgUrl}" alt="${labelText}">
-              <span>#${idx + 1} ${labelText}</span>
+              <span>${labelText}</span>
               <button type="button" class="podifai-summary-remove" data-id="${p.id}">&times;</button>
             `;
             summaryTags.appendChild(tag);
@@ -2064,7 +2153,10 @@
           }))
       });
 
-      // 3. Prepare Bundled Items Array for /cart/add.js
+      // 3. Prepare Bundled Items Array with Exact Ratio Metadata for /cart/add.js
+      mainItemProperties['_patches_per_bag'] = String(priceInfo.patchCount);
+      mainItemProperties['_embroidery_per_bag'] = String(priceInfo.activeEmbroideryCount);
+
       const itemsPayload = [
         {
           id: parseInt(mainVariantId),
@@ -2080,6 +2172,7 @@
           quantity: priceInfo.patchCount * qty,
           properties: {
             '_parent_item': mainProductTitle,
+            '_patches_per_bag': String(priceInfo.patchCount),
             'Addon Type': `Patches Surcharge (${priceInfo.patchCount}x @ ${CURRENCY_SYMBOL}${PATCH_UNIT_PRICE.toFixed(2)})`
           }
         });
@@ -2092,6 +2185,7 @@
           quantity: priceInfo.activeEmbroideryCount * qty,
           properties: {
             '_parent_item': mainProductTitle,
+            '_embroidery_per_bag': String(priceInfo.activeEmbroideryCount),
             'Addon Type': `Embroidery Surcharge (${priceInfo.activeEmbroideryCount}x @ ${CURRENCY_SYMBOL}${EMBROIDERY_UNIT_PRICE.toFixed(2)})`
           }
         });
@@ -2117,6 +2211,16 @@
             btn.innerHTML = '<span>ADDED TO CART! ✓</span>';
           }
           document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartResponse } }));
+          window.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cartResponse } }));
+          document.dispatchEvent(new CustomEvent('cart:refresh'));
+          
+          // Immediate optimistic header count increment
+          document.querySelectorAll('#header-component sup, header sup, sup, [data-cart-count], .cart-bubble__text, .header__cart-count').forEach((el) => {
+            const cur = parseInt(el.innerText) || 0;
+            el.innerText = cur + qty;
+            el.removeAttribute('hidden');
+            el.style.display = 'inline-flex';
+          });
           setTimeout(() => {
             window.location.href = '/cart';
           }, 400);

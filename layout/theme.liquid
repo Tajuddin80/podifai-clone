@@ -1,36 +1,484 @@
 <!doctype html>
-<html lang="{{ request.locale.iso_code }}">
+<html
+  {% if request.design_mode %}
+    class="shopify-design-mode"
+  {% endif %}
+  lang="{{ request.locale.iso_code }}"
+>
   <head>
-    {% # Inlined CSS Variables %}
-    {% render 'css-variables' %}
+    {%- if settings.favicon != blank -%}
+      <link
+        rel="icon"
+        type="image/png"
+        href="{{ settings.favicon | image_url: width: 32, height: 32 }}"
+      >
+    {%- endif -%}
 
-    {% comment %}
-      Font preloading:
-      1. Preconnect to font CDN for faster connection
-      2. Preload only the critical font variant (base weight)
-      3. Additional variants load on-demand via @font-face
-    {% endcomment %}
-    {% unless settings.type_primary_font.system? %}
-      <link rel="preconnect" href="https://fonts.shopifycdn.com" crossorigin>
+    {% # theme-check-disable RemoteAsset %}
+    {% comment %} This a way to wait for main content to load when navigating to a new page so that the view transitions can work consistently {% endcomment %}
+    {% if settings.transition_to_main_product or settings.page_transition_enabled %}
+      <link
+        rel="expect"
+        href="#MainContent"
+        blocking="render"
+        id="view-transition-render-blocker"
+      >
+    {% endif %}
 
-      {% comment %} Preload the base font variant for initial page render {% endcomment %}
-      {{ settings.type_primary_font | font_url | preload_tag: as: 'font', crossorigin: 'anonymous' }}
-    {% endunless %}
+    {%- render 'meta-tags' -%}
+    {%- render 'stylesheets' -%}
+    {%- render 'fonts' -%}
+    {%- render 'scripts' -%}
+    {%- render 'theme-styles-variables' -%}
+    {%- render 'color-schemes' -%}
 
-    {% # Load and preload the critical CSS %}
-    {{ 'critical.css' | asset_url | stylesheet_tag: preload: true }}
-
-    {% # Social, title, etc. %}
-    {% render 'meta-tags' %}
+    {% if request.design_mode %}
+      {%- render 'theme-editor' -%}
+    {% endif %}
 
     {{ content_for_header }}
+    {% # theme-check-enable RemoteAsset %}
+  
+    {% comment %} Universal Addon Product Suppression (Hide Addons from Recommendations, Cards, Search, and Collections) {% endcomment %}
+    <style>
+      a[href*="/products/patch-addon"],
+      a[href*="/products/embroidery-addon"],
+      a[href*="patch-addon"],
+      a[href*="embroidery-addon"],
+      .product-card:has(a[href*="addon"]),
+      .collection-product:has(a[href*="addon"]),
+      .search-result:has(a[href*="addon"]),
+      [class*="recommendation"]:has(a[href*="addon"]),
+      li:has(a[href*="addon"]),
+      .grid__item:has(a[href*="addon"]),
+      .card-wrapper:has(a[href*="addon"]),
+      .product-grid-item:has(a[href*="addon"]),
+      .product-item:has(a[href*="addon"]),
+      div:has(> a[href*="addon"]),
+      div:has(> * > a[href*="addon"][class*="product"]) {
+        display: none !important;
+      }
+    </style>
+
+    {% if template contains 'product' %}
+      {% if product.tags contains 'addon' or product.type == 'Addon' or product.type == 'Surcharge' or product.handle contains 'addon' or product.handle contains 'surcharge' %}
+        <script>
+          window.location.replace('/');
+        </script>
+      {% endif %}
+    {% endif %}
+
   </head>
 
-  <body>
-    {% sections 'header-group' %}
+  <body class="page-width-{{ settings.page_width }} card-hover-effect-{{ settings.card_hover_effect }}">
+    {% render 'skip-to-content-link', href: '#MainContent', text: 'accessibility.skip_to_text' %}
+    <div id="header-group">
+      {% sections 'header-group' %}
+    </div>
 
-    {{ content_for_layout }}
+    <script>
+      // Inline header height and menu style calculations to prevent layout shift
+      // Note: Updates in calculateHeaderGroupHeight(), updateTransparentHeaderOffset() and setHeaderMenuStyle() utilities.js should be kept in sync with this function
+      (function setHeaderHeighCustomProperties() {
+        /*
+         * Header calculation functions for maintaining CSS variables
+         * Mimic calculateHeaderGroupHeight() in utilities.js
+         */
+        const header = document.querySelector('header-component');
+        const headerGroup = document.querySelector('#header-group');
+        const hasHeaderSection = headerGroup?.querySelector('.header-section');
 
-    {% sections 'footer-group' %}
+        if (!header || !headerGroup) return;
+
+        const headerTopRow = header.querySelector('.header__row--top');
+        const headerHeight = header.offsetHeight;
+
+        // Calculate the total height of the header group
+        let headerGroupHeight = 0;
+        const children = headerGroup.children;
+        for (let i = 0; i < children.length; i++) {
+          const element = children[i];
+          if (element === header || !(element instanceof HTMLElement)) continue;
+          headerGroupHeight += element.offsetHeight;
+        }
+
+        // Check for transparent header special case
+        if (header.hasAttribute('transparent') && header.parentElement?.nextElementSibling) {
+          headerGroupHeight += headerHeight;
+        }
+
+        // Set CSS variables
+        document.body.style.setProperty('--header-height', `${headerHeight}px`);
+        document.body.style.setProperty('--header-group-height', `${headerGroupHeight}px`);
+
+        if (headerTopRow) {
+          window.requestAnimationFrame(function () {
+            document.body.style.setProperty('--top-row-height', `${headerTopRow.offsetHeight}px`);
+          });
+        }
+
+        /**
+         * Updates CSS custom properties for transparent header offset calculation
+         * Mimic updateTransparentHeaderOffset() in utilities.js
+         */
+
+        if (!hasHeaderSection || !header?.hasAttribute('transparent')) {
+          document.body.style.setProperty('--transparent-header-offset-boolean', '0');
+          return;
+        }
+
+        const hasImmediateSection = hasHeaderSection.nextElementSibling?.classList.contains('shopify-section');
+
+        const shouldApplyOffset = !hasImmediateSection ? '1' : '0';
+        document.body.style.setProperty('--transparent-header-offset-boolean', shouldApplyOffset);
+      })();
+
+      (function setHeaderMenuStyle() {
+        const headerComponent = document.querySelector('#header-component');
+        if (headerComponent) {
+          const isTouchDevice = 'ontouchstart' in window && navigator.maxTouchPoints > 0;
+          const overflowList = headerComponent?.querySelector('overflow-list');
+          const hasReachedMinimum = overflowList && overflowList.hasAttribute('minimum-reached');
+          headerComponent.dataset.menuStyle = isTouchDevice || hasReachedMinimum ? 'drawer' : 'menu';
+        }
+      })();
+
+      {% comment %} podifai apps js {% endcomment %}
+
+        const observer = new MutationObserver(() => {
+          document.querySelectorAll('a[href^="#shopify-section-"]').forEach(link => {
+            link.removeAttribute("target");
+            link.target = "_self";
+          });
+        });
+
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true
+        });
+
+        document.addEventListener("click", function (e) {
+          const guide = e.target.closest("#badge_group-be99927bf0c407701928fd5f .podifai-header-help");
+
+          if (!guide) return;
+
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+
+          document.querySelector("#shopify-section-template--27966972920176__section_tbnDA4")
+            ?.scrollIntoView({
+              behavior: "smooth",
+              block: "start"
+            });
+        }, true);
+
+      {% comment %} podifai apps js end{% endcomment %}
+
+    </script>
+
+    <main
+      id="MainContent"
+      class="content-for-layout"
+      role="main"
+      data-page-transition-enabled="{{ settings.page_transition_enabled }}"
+      data-product-transition="{{ settings.transition_to_main_product }}"
+      data-template="{{ template }}"
+    >
+      {{ content_for_layout }}
+    </main>
+
+    <footer>
+      {% sections 'footer-group' %}
+    </footer>
+
+    {% render 'search-modal' %}
+
+    {% if settings.quick_add or settings.mobile_quick_add %}
+      {% render 'quick-add-modal' %}
+    {% endif %}
+
+    {% comment %} Global Cart & Drawer Unified Pricing & Checkout Lock Engine (Instant Orphan Cleanup & Real-Time Header) {% endcomment %}
+    <script>
+      (function() {
+        let isSyncing = false;
+
+        function updateHeaderCountUI(count) {
+          const countEls = document.querySelectorAll('#header-component sup, .header-actions sup, header a sup, .cart-bubble');
+          const textEls = document.querySelectorAll('#cart-bubble-text, .cart-bubble__text, [ref="cartBubbleText"]');
+
+          textEls.forEach(el => {
+            el.innerText = count;
+          });
+
+          countEls.forEach(el => {
+            if (count > 0) {
+              el.removeAttribute('hidden');
+              el.style.setProperty('display', 'inline-flex', 'important');
+              el.style.setProperty('visibility', 'visible', 'important');
+              el.style.setProperty('opacity', '1', 'important');
+              const span = el.querySelector('span, .cart-bubble__text');
+              if (span) {
+                span.innerText = count;
+                span.style.setProperty('display', 'inline-block', 'important');
+              }
+            } else {
+              el.setAttribute('hidden', '');
+              el.style.setProperty('display', 'none', 'important');
+            }
+          });
+        }
+
+        function analyzeCart(cart) {
+          let patchItem = null;
+          let embroideryItem = null;
+          let customizedBags = [];
+          let regularProducts = [];
+          let totalRequiredPatches = 0;
+          let totalRequiredEmbroidery = 0;
+          let mainItemCount = 0;
+
+          cart.items.forEach((it) => {
+            const t = (it.title || '').toLowerCase();
+            const h = (it.handle || '').toLowerCase();
+            const p = it.properties || {};
+
+            const isPatch = t.includes('patch') || h.includes('patch') || (p['Addon Type'] && /patch/i.test(p['Addon Type']));
+            const isEmbroidery = t.includes('embroidery') || h.includes('embroidery') || (p['Addon Type'] && /embroidery/i.test(p['Addon Type']));
+            const isAddon = isPatch || isEmbroidery || t.includes('surcharge') || h.includes('addon') || p['_parent_item'];
+
+            if (isPatch) {
+              patchItem = it;
+            } else if (isEmbroidery) {
+              embroideryItem = it;
+            } else if (!isAddon) {
+              mainItemCount += it.quantity;
+              const isCustomized = p['Customization Preview'] || p['_patches_per_bag'] || p['Customization'];
+              if (isCustomized) {
+                let patchesPerBag = parseInt(p['_patches_per_bag']) || 0;
+                let embroideryPerBag = parseInt(p['_embroidery_per_bag']) || 0;
+
+                if (!patchesPerBag && p['Customization']) {
+                  const m = p['Customization'].match(/(\d+)\s*Patch/i);
+                  if (m) patchesPerBag = parseInt(m[1]);
+                }
+                if (!embroideryPerBag && p['Customization']) {
+                  const m = p['Customization'].match(/(\d+)\s*Embroidery/i);
+                  if (m) embroideryPerBag = parseInt(m[1]);
+                }
+
+                const bagQty = it.quantity;
+                totalRequiredPatches += (patchesPerBag * bagQty);
+                totalRequiredEmbroidery += (embroideryPerBag * bagQty);
+
+                const unitPatchFee = patchesPerBag * 600;
+                const unitEmbroideryFee = embroideryPerBag * 2000;
+                const unitTotal = it.final_price + unitPatchFee + unitEmbroideryFee;
+                const lineTotal = unitTotal * bagQty;
+
+                customizedBags.push({
+                  key: it.key,
+                  qty: bagQty,
+                  unitTotalFormatted: 'RM' + (unitTotal / 100).toFixed(2),
+                  lineTotalFormatted: 'RM' + (lineTotal / 100).toFixed(2)
+                });
+              } else {
+                regularProducts.push(it);
+              }
+            }
+          });
+
+          return {
+            customizedBags,
+            regularProducts,
+            patchItem,
+            embroideryItem,
+            totalRequiredPatches,
+            totalRequiredEmbroidery,
+            mainItemCount,
+            formattedSubtotal: 'RM' + (cart.total_price / 100).toFixed(2)
+          };
+        }
+
+        async function syncCartEngine() {
+          if (isSyncing) return;
+
+          try {
+            const res = await fetch('/cart.js');
+            const cart = await res.json();
+            if (!cart || !cart.items) return;
+
+            // 1. Check if ONLY orphan add-ons remain (no parent bags/products left)
+            const onlyAddonsRemain = cart.items.length > 0 && cart.items.every(it => {
+              const t = (it.title || '').toLowerCase();
+              const h = (it.handle || '').toLowerCase();
+              const p = it.properties || {};
+              return t.includes('patch') || t.includes('embroidery') || t.includes('addon') || t.includes('surcharge') || h.includes('addon') || p['_parent_item'] || p['Addon Type'];
+            });
+
+            if (onlyAddonsRemain || cart.items.length === 0) {
+              if (onlyAddonsRemain) {
+                isSyncing = true;
+                await fetch('/cart/clear.js', { method: 'POST' });
+                isSyncing = false;
+              }
+
+              // Update Header Count to 0
+              updateHeaderCountUI(0);
+
+              // Immediately Hide Subtotal & Footer in Drawer/Cart
+              document.querySelectorAll('.cart-summary__subtotal-value, .cart__total-value, [data-cart-subtotal-value], [data-cart-total-value], .cart-drawer__footer [class*="value"]').forEach(el => el.innerText = 'RM0.00');
+              document.querySelectorAll('.cart-drawer__footer, .cart-drawer__summary, #cart-drawer footer, .cart-page__summary').forEach(el => el.style.display = 'none');
+              document.querySelectorAll('.cart-drawer .cart-items__table-row, .cart-drawer .cart-item, .cart-drawer li, .cart-items__table-row').forEach(el => el.style.display = 'none');
+              return;
+            }
+
+            const analysis = analyzeCart(cart);
+
+            // Update Header Count with exact number of physical products
+            updateHeaderCountUI(analysis.mainItemCount);
+
+            // Update Row Prices Per Specific Item
+            analysis.customizedBags.forEach((bag) => {
+              const row = document.querySelector(`[data-key="${bag.key}"], tr:has([href*="${bag.key}"])`);
+              if (row) {
+                const priceEl = row.querySelector('.cart-items__price text-component, .cart-item__price, [class*="price-width"] text-component');
+                if (priceEl) priceEl.innerText = bag.lineTotalFormatted;
+              }
+            });
+
+            // Update Subtotal on screen directly from cart.total_price
+            document.querySelectorAll(
+              '.cart-summary__subtotal-value, .cart__total-value, [data-cart-subtotal-value], [data-cart-total-value], .cart-summary [class*="value"], .cart-drawer__footer [class*="value"]'
+            ).forEach((el) => {
+              if (el && !el.children.length && (el.innerText.includes('RM') || el.innerText.includes('$') || !isNaN(parseFloat(el.innerText.replace(/[^0-9.]/g, ''))))) {
+                el.innerText = analysis.formattedSubtotal;
+              }
+            });
+
+            document.querySelectorAll('.cart-drawer__footer, .cart-drawer__summary, #cart-drawer footer, .cart-page__summary').forEach((container) => {
+              container.querySelectorAll('*').forEach((node) => {
+                if (node.children.length === 0 && /^RM\s*\d+\.\d{2}$/i.test(node.innerText.trim()) && !node.closest('.cart-item') && !node.closest('tr')) {
+                  node.innerText = analysis.formattedSubtotal;
+                }
+              });
+            });
+
+            // Hide standalone companion addon rows
+            document.querySelectorAll('.cart-drawer .cart-items__table-row, .cart-drawer .cart-item, .cart-drawer li, .cart-items__table-row').forEach((row) => {
+              const txt = (row.textContent || '').toLowerCase();
+              if (txt.includes('patch') && (txt.includes('addon') || txt.includes('surcharge'))) {
+                row.style.display = 'none';
+              } else if (txt.includes('embroidery') && (txt.includes('addon') || txt.includes('surcharge'))) {
+                row.style.display = 'none';
+              }
+            });
+
+            // Synchronize Total Combined Addon Quantities to Shopify Backend if needed
+            if (analysis.totalRequiredPatches >= 0 && analysis.patchItem && analysis.patchItem.quantity !== analysis.totalRequiredPatches) {
+              isSyncing = true;
+              await fetch('/cart/change.js', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ id: analysis.patchItem.key, quantity: analysis.totalRequiredPatches })
+              });
+              isSyncing = false;
+            }
+
+            if (analysis.totalRequiredEmbroidery >= 0 && analysis.embroideryItem && analysis.embroideryItem.quantity !== analysis.totalRequiredEmbroidery) {
+              isSyncing = true;
+              await fetch('/cart/change.js', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ id: analysis.embroideryItem.key, quantity: analysis.totalRequiredEmbroidery })
+              });
+              isSyncing = false;
+            }
+          } catch (err) {
+            console.error('Cart sync error:', err);
+            isSyncing = false;
+          }
+        }
+
+        // Run sync on load
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', syncCartEngine);
+        } else {
+          syncCartEngine();
+        }
+
+        // Global fetch interceptor
+        const origFetch = window.fetch;
+        window.fetch = function() {
+          const url = arguments[0];
+          const isCartCall = typeof url === 'string' && (url.includes('/cart/change') || url.includes('/cart/update') || url.includes('/cart/add') || url.includes('/cart/clear'));
+          return origFetch.apply(this, arguments).then((res) => {
+            if (isCartCall && !isSyncing) {
+              setTimeout(syncCartEngine, 100);
+            }
+            return res;
+          });
+        };
+
+        // MutationObserver for drawer opening & DOM changes
+        const drawerObserver = new MutationObserver(() => {
+          syncCartEngine();
+        });
+
+        const drawerEl = document.querySelector('cart-drawer, .cart-drawer, #cart-drawer');
+        if (drawerEl) drawerObserver.observe(drawerEl, { childList: true, subtree: true });
+
+        document.addEventListener('cart:updated', () => setTimeout(syncCartEngine, 80));
+        document.addEventListener('cart:refresh', () => setTimeout(syncCartEngine, 80));
+
+        // Intercept remove / trash button clicks in drawer to instantly clear orphans without reload
+        document.addEventListener('click', function(e) {
+          const removeBtn = e.target.closest('.cart-item__remove, [data-cart-remove], a[href*="quantity=0"], button[aria-label*="Remove"], .cart-items__table-row button:has(svg)');
+          if (removeBtn) {
+            setTimeout(syncCartEngine, 300);
+          }
+        }, true);
+
+        // Pre-checkout lockstep guarantee
+        document.addEventListener('click', async function(e) {
+          const checkoutBtn = e.target.closest('button[name="checkout"], .cart__checkout-button, a[href="/checkout"], button[type="submit"][name="checkout"], .cart-drawer__checkout, .cart-page__checkout');
+          if (!checkoutBtn) return;
+
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+
+          checkoutBtn.innerHTML = '<span>PROCEEDING TO CHECKOUT...</span>';
+          checkoutBtn.style.pointerEvents = 'none';
+
+          try {
+            const res = await fetch('/cart.js');
+            const cart = await res.json();
+            const analysis = analyzeCart(cart);
+
+            if (analysis.totalRequiredPatches > 0 && analysis.patchItem && analysis.patchItem.quantity !== analysis.totalRequiredPatches) {
+              await fetch('/cart/change.js', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ id: analysis.patchItem.key, quantity: analysis.totalRequiredPatches })
+              });
+            }
+
+            if (analysis.totalRequiredEmbroidery > 0 && analysis.embroideryItem && analysis.embroideryItem.quantity !== analysis.totalRequiredEmbroidery) {
+              await fetch('/cart/change.js', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ id: analysis.embroideryItem.key, quantity: analysis.totalRequiredEmbroidery })
+              });
+            }
+          } catch (err) {
+            console.error('Pre-checkout sync error:', err);
+          }
+
+          window.location.href = '/checkout';
+        }, true);
+      })();
+    </script>
+
   </body>
 </html>

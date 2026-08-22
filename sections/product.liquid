@@ -5,31 +5,35 @@
 {% endif %}
 {% comment %}
   Atelier / Joy Bag Custom Product Section
-  Matches exact layout and green accent theme from reference screenshots.
   Supports:
   1. Customizable Text & Accent Color Pickers in Theme Schema.
-  2. Clean transparent product media display without background box.
+  2. Clean transparent product media display with guaranteed image loading.
   3. Dynamic Character Categories & Alphabet Categories.
   4. Native Store Variant Integration (Single variant isolation).
-  5. Collapsible Product Info Accordions (Description, Care, Design).
+  5. Multi-color Swatches without tick marks.
+  6. Collapsible Product Info Accordions (Description, Care, Design).
 {% endcomment %}
 
 <div class="product-page-container">
   <!-- Left Side: Single Variant Image Media Gallery & Konva Canvas Overlay -->
   <div class="product-media-column">
     <div class="product-images" id="product-media-gallery">
-      {% assign selected_img = product.selected_or_first_available_variant.featured_image | default: product.selected_or_first_available_variant.featured_media | default: product.featured_image | default: product.images.first %}
-      {% assign active_idx = 0 %}
-      {% for img in product.images %}
-        {% if selected_img != blank and img.id == selected_img.id %}
-          {% assign active_idx = forloop.index0 %}
-          {% break %}
-        {% endif %}
-      {% endfor %}
+      {% assign active_variant = product.selected_or_first_available_variant %}
+      {% assign active_img = active_variant.featured_media | default: active_variant.featured_image | default: product.featured_media | default: product.featured_image | default: product.images.first %}
 
+      {% assign found_active = false %}
       {% for image in product.images %}
+        {% assign is_current = false %}
+        {% if active_img != blank and image.id == active_img.id and found_active == false %}
+          {% assign is_current = true %}
+          {% assign found_active = true %}
+        {% elsif forloop.first and active_img == blank and found_active == false %}
+          {% assign is_current = true %}
+          {% assign found_active = true %}
+        {% endif %}
+
         <div
-          class="product-image-wrapper {% if forloop.index0 == active_idx %}active{% else %}hidden{% endif %}"
+          class="product-image-wrapper {% if is_current %}active{% else %}hidden{% endif %}"
           data-image-id="{{ image.id }}"
           data-alt="{{ image.alt | escape }}"
         >
@@ -44,7 +48,7 @@
         </div>
       {% endfor %}
 
-      {% if product.images.size == 0 %}
+      {% if product.images.size == 0 and product.media.size > 0 %}
         {% for media in product.media %}
           <div
             class="product-image-wrapper {% if forloop.first %}active{% else %}hidden{% endif %}"
@@ -75,7 +79,7 @@
     </div>
   </div>
 
-  <!-- Right Side: Product Details & Podifai Customization Panel -->
+  <!-- Right Side: Product Details & Customization Panel -->
   <div class="product-info-column">
     <!-- Title & Price -->
     <div class="product-header">
@@ -98,25 +102,63 @@
 
       <!-- Dynamic Variant Options (Only Rendered If Product Actually Has Variants) -->
       {% unless product.has_only_default_variant %}
+        {% comment %} 1. Render Size First {% endcomment %}
         {% for option in product.options_with_values %}
           {% assign downcase_name = option.name | downcase %}
           {% assign opt_idx = forloop.index0 %}
-          <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
-            <div class="variant-option-header">
-              <span class="variant-option-label">
-                {{ forloop.index }}. Pick your {{ option.name | downcase }}: 
-                <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
-              </span>
-              {% if downcase_name == 'size' %}
+          {% if downcase_name == 'size' %}
+            <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
+              <div class="variant-option-header">
+                <span class="variant-option-label">
+                  Pick your {{ option.name | downcase }}: 
+                  <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
+                </span>
                 <div class="size-guide-wrapper">
                   <span class="size-guide-question">What fits?</span>
-                  <button type="button" class="size-guide-link" onclick="alert('Small: 20cm x 15cm\nMedium: 25cm x 18cm\nLarge: 30cm x 22cm')">Size Guide</button>
+                  <button type="button" class="size-guide-link" onclick="scrollToSizeGuide()">Size Guide</button>
                 </div>
-              {% endif %}
+              </div>
+              <div class="size-pill-swatches">
+                {% for value in option.values %}
+                  {% assign matched_v = nil %}
+                  {% for v in product.variants %}
+                    {% if v.options[opt_idx] == value %}
+                      {% assign matched_v = v %}
+                      {% break %}
+                    {% endif %}
+                  {% endfor %}
+                  {% assign img_url = matched_v.featured_media | default: matched_v.featured_image | default: product.featured_image %}
+                  <label class="size-pill-label {% if option.selected_value == value or forloop.first %}active{% endif %}">
+                    <input
+                      type="radio"
+                      name="option-{{ option.name | handleize }}"
+                      value="{{ value | escape }}"
+                      class="size-pill-input"
+                      data-option-index="{{ opt_idx }}"
+                      data-image-id="{{ img_url.id }}"
+                      data-image-url="{{ img_url | image_url: width: 1200 }}"
+                      {% if option.selected_value == value or forloop.first %}checked{% endif %}
+                    >
+                    <span class="size-pill-text">{{ value }}</span>
+                  </label>
+                {% endfor %}
+              </div>
             </div>
+          {% endif %}
+        {% endfor %}
 
-            {% if downcase_name == 'color' or downcase_name == 'colour' %}
-              <!-- Color Swatches with Smart Color Detection & Dynamic Image Switching -->
+        {% comment %} 2. Render Color / Colour Second {% endcomment %}
+        {% for option in product.options_with_values %}
+          {% assign downcase_name = option.name | downcase %}
+          {% assign opt_idx = forloop.index0 %}
+          {% if downcase_name == 'color' or downcase_name == 'colour' %}
+            <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
+              <div class="variant-option-header">
+                <span class="variant-option-label">
+                  Pick your {{ option.name | downcase }}: 
+                  <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
+                </span>
+              </div>
               <div class="color-circle-swatches">
                 {% for value in option.values %}
                   {% assign matched_v = nil %}
@@ -170,13 +212,26 @@
                     data-image-url="{{ img_url | image_url: width: 1200 }}"
                     style="background-color: {{ bg_color }}; {% if value.swatch.image %}background-image: url('{{ value.swatch.image | image_url: width: 64 }}'); background-size: cover;{% endif %}"
                     title="{{ value }}"
-                  >
-                    <span class="color-swatch-check">✓</span>
-                  </button>
+                    aria-label="{{ value }}"
+                  ></button>
                 {% endfor %}
               </div>
-            {% else %}
-              <!-- Size and Other Option Pill Swatches -->
+            </div>
+          {% endif %}
+        {% endfor %}
+
+        {% comment %} 3. Render Other Remaining Options {% endcomment %}
+        {% for option in product.options_with_values %}
+          {% assign downcase_name = option.name | downcase %}
+          {% assign opt_idx = forloop.index0 %}
+          {% unless downcase_name == 'size' or downcase_name == 'color' or downcase_name == 'colour' %}
+            <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
+              <div class="variant-option-header">
+                <span class="variant-option-label">
+                  Pick your {{ option.name | downcase }}: 
+                  <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
+                </span>
+              </div>
               <div class="size-pill-swatches">
                 {% for value in option.values %}
                   {% assign matched_v = nil %}
@@ -186,7 +241,7 @@
                       {% break %}
                     {% endif %}
                   {% endfor %}
-                  {% assign img_url = matched_v.featured_image | default: product.featured_image %}
+                  {% assign img_url = matched_v.featured_media | default: matched_v.featured_image | default: product.featured_image %}
                   <label class="size-pill-label {% if option.selected_value == value or forloop.first %}active{% endif %}">
                     <input
                       type="radio"
@@ -202,14 +257,14 @@
                   </label>
                 {% endfor %}
               </div>
-            {% endif %}
-          </div>
+            </div>
+          {% endunless %}
         {% endfor %}
       {% endunless %}
 
-      <!-- Steps 3 & 4: Podifai Customizer (Character & Alphabet Categories & Embroidery) -->
-      {% assign customizer_block = section.blocks | where: "type", "podifai-customizer" | first %}
-      {% render 'podifai-customizer', block: customizer_block %}
+      <!-- Steps 3 & 4: Customizer Block (Patches & Embroidery) -->
+      {% assign customizer_block = section.blocks | where: "type", "atelier-customizer" | first | default: section.blocks | where: "type", "podifai-customizer" | first %}
+      {% render 'atelier-customizer', block: customizer_block %}
 
       <!-- Quantity Selector & Add to Cart CTA -->
       <div class="product-submit-row">
@@ -299,7 +354,7 @@
     }
   }
 
-  /* Left Column Media Gallery (Large Display, Transparent Background) */
+  /* Left Column Media Gallery */
   .product-media-column {
     position: relative;
     width: 100%;
@@ -466,7 +521,7 @@
     color: #ffffff;
   }
 
-  /* Color Swatches */
+  /* Color Swatches (Clean Round Buttons with Ring, No Checkmark) */
   .color-circle-swatches {
     display: flex;
     gap: 12px;
@@ -478,13 +533,12 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: 1px solid rgba(0,0,0,0.1);
+    border: 1.5px solid rgba(0, 0, 0, 0.12);
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-block;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     padding: 0;
+    outline: none;
   }
 
   .color-swatch-btn:hover {
@@ -492,19 +546,8 @@
   }
 
   .color-swatch-btn.active {
-    box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--podifai-green);
-  }
-
-  .color-swatch-check {
-    color: #fff;
-    font-size: 0.85rem;
-    font-weight: bold;
-    opacity: 0;
-    text-shadow: 0 0 2px rgba(0,0,0,0.6);
-  }
-
-  .color-swatch-btn.active .color-swatch-check {
-    opacity: 1;
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--podifai-green);
+    border-color: transparent;
   }
 
   /* Add to Cart CTA */
@@ -564,16 +607,12 @@
     margin: 0;
   }
 
-  .product-submit-wrapper {
-    margin: 24px 0;
-  }
-
   .product-add-to-cart-btn {
-    width: 100%;
-    padding: 15px;
+    flex: 1;
+    height: 48px;
     background-color: #000000;
     color: #ffffff;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     border: none;
@@ -583,6 +622,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
+    padding: 0 24px;
     transition: background-color 0.2s ease, transform 0.1s ease;
   }
 
@@ -650,7 +690,7 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    // Quantity Increment / Decrement
+    // Quantity Stepper
     const qtyInput = document.getElementById('product-quantity-input');
     const minusBtn = document.getElementById('qty-minus-btn');
     const plusBtn = document.getElementById('qty-plus-btn');
@@ -676,6 +716,7 @@
         }
       });
     }
+
     const variantsDataEl = document.getElementById('podifai-product-variants-json');
     let productVariants = [];
     try {
@@ -692,29 +733,55 @@
     const priceContainer = document.getElementById('podifai-product-price');
     const addToCartBtn = document.getElementById('add-to-cart-btn');
 
+    // Ensure at least one image wrapper is active on load
+    const activeWrapper = document.querySelector('.product-image-wrapper.active');
+    if (!activeWrapper && imageWrappers.length > 0) {
+      imageWrappers[0].classList.remove('hidden');
+      imageWrappers[0].classList.add('active');
+    }
+
     function switchProductImage(imageId, imageUrl) {
-      let matchedWrapper = null;
+      if (imageWrappers.length === 0) return;
+
+      let matched = false;
       if (imageId) {
-        matchedWrapper = document.querySelector(`.product-image-wrapper[data-image-id="${imageId}"]`);
+        imageWrappers.forEach((w) => {
+          if (String(w.dataset.imageId) === String(imageId)) {
+            w.classList.remove('hidden');
+            w.classList.add('active');
+            matched = true;
+          } else {
+            w.classList.remove('active');
+            w.classList.add('hidden');
+          }
+        });
       }
 
-      if (matchedWrapper) {
-        imageWrappers.forEach((w) => w.classList.remove('active'));
-        matchedWrapper.classList.add('active');
-      } else if (imageUrl) {
-        const activeImg = document.querySelector('.product-image-wrapper.active img');
-        if (activeImg) activeImg.src = imageUrl;
+      if (!matched) {
+        let cur = document.querySelector('.product-image-wrapper.active') || imageWrappers[0];
+        if (cur) {
+          cur.classList.remove('hidden');
+          cur.classList.add('active');
+          if (imageUrl) {
+            const img = cur.querySelector('img');
+            if (img) img.src = imageUrl;
+          }
+        }
       }
 
-      window.dispatchEvent(new Event('resize'));
+      setTimeout(() => {
+        if (window.PodifaiCustomizer && window.PodifaiCustomizer.reAnchor) {
+          window.PodifaiCustomizer.reAnchor();
+        }
+      }, 100);
     }
 
     function resolveSelectedVariant() {
       if (!productVariants || productVariants.length === 0) return;
 
-      // Gather selected option values in order of option index
-      const selectedOptions = [];
-      optionGroups.forEach((group, idx) => {
+      const selectedOptions = {};
+      optionGroups.forEach((group) => {
+        const optIndex = parseInt(group.dataset.optionIndex);
         const activeColorBtn = group.querySelector('.color-swatch-btn.active');
         const checkedRadio = group.querySelector('.size-pill-input:checked');
         
@@ -725,16 +792,16 @@
           val = checkedRadio.value;
         }
 
-        selectedOptions[idx] = val;
+        if (typeof optIndex === 'number' && !isNaN(optIndex)) {
+          selectedOptions[optIndex] = val;
+        }
 
-        // Update header label
         const valLabel = group.querySelector('.selected-option-value');
         if (valLabel && val) {
           valLabel.innerText = val;
         }
       });
 
-      // Match against productVariants array
       const matchedVariant = productVariants.find((v) => {
         return v.options.every((optVal, idx) => {
           return !selectedOptions[idx] || optVal === selectedOptions[idx];
@@ -746,7 +813,6 @@
           variantIdInput.value = matchedVariant.id;
         }
 
-        // Update base price
         if (priceContainer) {
           priceContainer.dataset.basePrice = matchedVariant.price;
         }
@@ -755,12 +821,13 @@
           window.PodifaiCustomizer.updatePrice();
         }
 
-        // Switch image if variant has featured image
-        if (matchedVariant.featured_image && matchedVariant.featured_image.id) {
-          switchProductImage(matchedVariant.featured_image.id, matchedVariant.featured_image.src);
+        const imgId = matchedVariant.featured_media?.id || matchedVariant.featured_image?.id;
+        const imgUrl = matchedVariant.featured_media?.preview_image?.src || matchedVariant.featured_image?.src;
+
+        if (imgId || imgUrl) {
+          switchProductImage(imgId, imgUrl);
         }
 
-        // Availability state
         if (addToCartBtn) {
           if (!matchedVariant.available) {
             addToCartBtn.disabled = true;
@@ -821,7 +888,7 @@
 
 {% schema %}
 {
-  "name": "t:general.product",
+  "name": "Atelier Custom Product",
   "settings": [
     {
       "type": "header",
@@ -830,7 +897,7 @@
     {
       "type": "color",
       "id": "heading_color",
-      "label": "Heading / Title Color",
+      "label": "Headings Color",
       "default": "#2b2b2b"
     },
     {
@@ -842,20 +909,21 @@
     {
       "type": "color",
       "id": "accent_color",
-      "label": "Options & Accent Color",
+      "label": "Accent Color",
       "default": "#108A48"
     },
     {
       "type": "color",
       "id": "body_text_color",
-      "label": "Body / Accordion Text Color",
+      "label": "Body Text Color",
       "default": "#666666"
     }
   ],
   "blocks": [
     {
-      "type": "podifai-customizer",
-      "name": "Podifai Customizer",
+      "type": "atelier-customizer",
+      "name": "Atelier Customizer",
+      "limit": 1,
       "settings": [
         {
           "type": "header",
@@ -877,7 +945,7 @@
         },
         {
           "type": "header",
-          "content": "1. Pricing & Checkout Surcharge Addons"
+          "content": "Pricing & Checkout Surcharge Addons"
         },
         {
           "type": "checkbox",
@@ -938,595 +1006,13 @@
           "type": "text",
           "id": "embroidery_heading_text",
           "label": "Embroidery Section Title",
-          "default": "4. Select Embroidery (optional)"
+          "default": "Select Embroidery (optional)"
         },
         {
           "type": "text",
           "id": "text_input_label_text",
           "label": "Text Field Label",
           "default": "Enter Text (Up to 10 characters):"
-        },
-        {
-          "type": "header",
-          "content": "2. Character Patches Categories"
-        },
-        {
-          "type": "checkbox",
-          "id": "show_default_char_categories",
-          "label": "Show Default Built-in Categories (1\u20132)",
-          "default": true
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_char_cat_1",
-          "label": "Enable Custom Character Category 1",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "char_cat_1_title",
-          "label": "Category 1 Title",
-          "default": "Cute Animals"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_1",
-          "label": "Cat 1 - Patch 1 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_2",
-          "label": "Cat 1 - Patch 2 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_3",
-          "label": "Cat 1 - Patch 3 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_4",
-          "label": "Cat 1 - Patch 4 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_5",
-          "label": "Cat 1 - Patch 5 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_6",
-          "label": "Cat 1 - Patch 6 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_7",
-          "label": "Cat 1 - Patch 7 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_8",
-          "label": "Cat 1 - Patch 8 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_9",
-          "label": "Cat 1 - Patch 9 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_1_img_10",
-          "label": "Cat 1 - Patch 10 Image"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_char_cat_2",
-          "label": "Enable Custom Character Category 2",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "char_cat_2_title",
-          "label": "Category 2 Title",
-          "default": "Snacks & Food"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_1",
-          "label": "Cat 2 - Patch 1 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_2",
-          "label": "Cat 2 - Patch 2 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_3",
-          "label": "Cat 2 - Patch 3 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_4",
-          "label": "Cat 2 - Patch 4 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_5",
-          "label": "Cat 2 - Patch 5 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_6",
-          "label": "Cat 2 - Patch 6 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_7",
-          "label": "Cat 2 - Patch 7 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_8",
-          "label": "Cat 2 - Patch 8 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_9",
-          "label": "Cat 2 - Patch 9 Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "char_cat_2_img_10",
-          "label": "Cat 2 - Patch 10 Image"
-        },
-        {
-          "type": "header",
-          "content": "3. Alphabet Patches Categories"
-        },
-        {
-          "type": "checkbox",
-          "id": "show_default_alpha_categories",
-          "label": "Show Default Built-in Alphabet Categories",
-          "default": true
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_alpha_cat_1",
-          "label": "Enable Custom Alphabet Category 1",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "alpha_cat_1_title",
-          "label": "Alphabet Category 1 Title",
-          "default": "Custom Glitter"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_a",
-          "label": "Cat 1 - Letter A Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_b",
-          "label": "Cat 1 - Letter B Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_c",
-          "label": "Cat 1 - Letter C Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_d",
-          "label": "Cat 1 - Letter D Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_e",
-          "label": "Cat 1 - Letter E Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_f",
-          "label": "Cat 1 - Letter F Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_g",
-          "label": "Cat 1 - Letter G Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_h",
-          "label": "Cat 1 - Letter H Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_i",
-          "label": "Cat 1 - Letter I Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_j",
-          "label": "Cat 1 - Letter J Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_k",
-          "label": "Cat 1 - Letter K Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_l",
-          "label": "Cat 1 - Letter L Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_m",
-          "label": "Cat 1 - Letter M Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_n",
-          "label": "Cat 1 - Letter N Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_o",
-          "label": "Cat 1 - Letter O Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_p",
-          "label": "Cat 1 - Letter P Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_q",
-          "label": "Cat 1 - Letter Q Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_r",
-          "label": "Cat 1 - Letter R Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_s",
-          "label": "Cat 1 - Letter S Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_t",
-          "label": "Cat 1 - Letter T Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_u",
-          "label": "Cat 1 - Letter U Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_v",
-          "label": "Cat 1 - Letter V Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_w",
-          "label": "Cat 1 - Letter W Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_x",
-          "label": "Cat 1 - Letter X Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_y",
-          "label": "Cat 1 - Letter Y Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_1_img_z",
-          "label": "Cat 1 - Letter Z Image"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_alpha_cat_2",
-          "label": "Enable Custom Alphabet Category 2",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "alpha_cat_2_title",
-          "label": "Alphabet Category 2 Title",
-          "default": "Custom Embroidery"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_a",
-          "label": "Cat 2 - Letter A Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_b",
-          "label": "Cat 2 - Letter B Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_c",
-          "label": "Cat 2 - Letter C Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_d",
-          "label": "Cat 2 - Letter D Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_e",
-          "label": "Cat 2 - Letter E Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_f",
-          "label": "Cat 2 - Letter F Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_g",
-          "label": "Cat 2 - Letter G Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_h",
-          "label": "Cat 2 - Letter H Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_i",
-          "label": "Cat 2 - Letter I Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_j",
-          "label": "Cat 2 - Letter J Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_k",
-          "label": "Cat 2 - Letter K Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_l",
-          "label": "Cat 2 - Letter L Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_m",
-          "label": "Cat 2 - Letter M Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_n",
-          "label": "Cat 2 - Letter N Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_o",
-          "label": "Cat 2 - Letter O Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_p",
-          "label": "Cat 2 - Letter P Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_q",
-          "label": "Cat 2 - Letter Q Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_r",
-          "label": "Cat 2 - Letter R Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_s",
-          "label": "Cat 2 - Letter S Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_t",
-          "label": "Cat 2 - Letter T Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_u",
-          "label": "Cat 2 - Letter U Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_v",
-          "label": "Cat 2 - Letter V Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_w",
-          "label": "Cat 2 - Letter W Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_x",
-          "label": "Cat 2 - Letter X Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_y",
-          "label": "Cat 2 - Letter Y Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "alpha_cat_2_img_z",
-          "label": "Cat 2 - Letter Z Image"
-        },
-        {
-          "type": "header",
-          "content": "4. Embroidery Thread Colors"
-        },
-        {
-          "type": "checkbox",
-          "id": "show_default_thread_colors",
-          "label": "Show Default 4 Thread Colors",
-          "default": true
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_1",
-          "label": "Enable Custom Thread Color 1",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_1_name",
-          "label": "Thread 1 Name",
-          "default": "Color 1"
-        },
-        {
-          "type": "color",
-          "id": "thread_1_color",
-          "label": "Thread 1 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_2",
-          "label": "Enable Custom Thread Color 2",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_2_name",
-          "label": "Thread 2 Name",
-          "default": "Color 2"
-        },
-        {
-          "type": "color",
-          "id": "thread_2_color",
-          "label": "Thread 2 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_3",
-          "label": "Enable Custom Thread Color 3",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_3_name",
-          "label": "Thread 3 Name",
-          "default": "Color 3"
-        },
-        {
-          "type": "color",
-          "id": "thread_3_color",
-          "label": "Thread 3 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_4",
-          "label": "Enable Custom Thread Color 4",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_4_name",
-          "label": "Thread 4 Name",
-          "default": "Color 4"
-        },
-        {
-          "type": "color",
-          "id": "thread_4_color",
-          "label": "Thread 4 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_5",
-          "label": "Enable Custom Thread Color 5",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_5_name",
-          "label": "Thread 5 Name",
-          "default": "Color 5"
-        },
-        {
-          "type": "color",
-          "id": "thread_5_color",
-          "label": "Thread 5 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_6",
-          "label": "Enable Custom Thread Color 6",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_6_name",
-          "label": "Thread 6 Name",
-          "default": "Color 6"
-        },
-        {
-          "type": "color",
-          "id": "thread_6_color",
-          "label": "Thread 6 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_7",
-          "label": "Enable Custom Thread Color 7",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_7_name",
-          "label": "Thread 7 Name",
-          "default": "Color 7"
-        },
-        {
-          "type": "color",
-          "id": "thread_7_color",
-          "label": "Thread 7 Color",
-          "default": "#FFFFFF"
-        },
-        {
-          "type": "checkbox",
-          "id": "enable_thread_8",
-          "label": "Enable Custom Thread Color 8",
-          "default": false
-        },
-        {
-          "type": "text",
-          "id": "thread_8_name",
-          "label": "Thread 8 Name",
-          "default": "Color 8"
-        },
-        {
-          "type": "color",
-          "id": "thread_8_color",
-          "label": "Thread 8 Color",
-          "default": "#FFFFFF"
         }
       ]
     },
@@ -1538,63 +1024,307 @@
           "type": "text",
           "id": "title",
           "label": "Category Title",
-          "default": "Category 9"
+          "default": "Cute Animals"
+        },
+        {
+          "type": "header",
+          "content": "Unlimited Metafield Data Source"
+        },
+        {
+          "type": "checkbox",
+          "id": "use_metafield",
+          "label": "Load from Product Metafield (Unlimited Files)",
+          "default": false,
+          "info": "Attach unlimited images via Product Metafield (List of files)"
         },
         {
           "type": "text",
-          "id": "cat_id",
-          "label": "Category ID",
-          "default": "cat-9"
+          "id": "metafield_key",
+          "label": "Product Metafield Key",
+          "info": "e.g. custom.character_patches or custom.animal_patches",
+          "default": "custom.character_patches",
+          "visible_if": "{{ block.settings.use_metafield == true }}"
+        },
+        {
+          "type": "header",
+          "content": "Manual Patch Upload Slots (Optional - Up to 10)",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_1",
-          "label": "Patch Image 1"
+          "label": "Patch Image 1",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_2",
-          "label": "Patch Image 2"
+          "label": "Patch Image 2",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_3",
-          "label": "Patch Image 3"
+          "label": "Patch Image 3",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_4",
-          "label": "Patch Image 4"
+          "label": "Patch Image 4",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_5",
-          "label": "Patch Image 5"
+          "label": "Patch Image 5",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_6",
-          "label": "Patch Image 6"
+          "label": "Patch Image 6",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_7",
-          "label": "Patch Image 7"
+          "label": "Patch Image 7",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_8",
-          "label": "Patch Image 8"
+          "label": "Patch Image 8",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_9",
-          "label": "Patch Image 9"
+          "label": "Patch Image 9",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
         },
         {
           "type": "image_picker",
           "id": "img_10",
-          "label": "Patch Image 10"
+          "label": "Patch Image 10",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        }
+      ]
+    },
+    {
+      "type": "alphabet_category",
+      "name": "Alphabet Category",
+      "settings": [
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Category Title",
+          "default": "Black capital letters"
+        },
+        {
+          "type": "header",
+          "content": "Unlimited Metafield Data Source"
+        },
+        {
+          "type": "checkbox",
+          "id": "use_metafield",
+          "label": "Load from Product Metafield (Unlimited Files)",
+          "default": false,
+          "info": "Attach unlimited letter images via Product Metafield (List of files)"
+        },
+        {
+          "type": "text",
+          "id": "metafield_key",
+          "label": "Product Metafield Key",
+          "info": "e.g. custom.alpha_black or custom.alpha_pink_glitter",
+          "default": "custom.alphabet_patches",
+          "visible_if": "{{ block.settings.use_metafield == true }}"
+        },
+        {
+          "type": "header",
+          "content": "Manual Letter Upload Slots (Optional - A to Z)",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_a",
+          "label": "Letter A Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_b",
+          "label": "Letter B Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_c",
+          "label": "Letter C Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_d",
+          "label": "Letter D Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_e",
+          "label": "Letter E Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_f",
+          "label": "Letter F Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_g",
+          "label": "Letter G Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_h",
+          "label": "Letter H Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_i",
+          "label": "Letter I Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_j",
+          "label": "Letter J Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_k",
+          "label": "Letter K Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_l",
+          "label": "Letter L Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_m",
+          "label": "Letter M Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_n",
+          "label": "Letter N Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_o",
+          "label": "Letter O Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_p",
+          "label": "Letter P Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_q",
+          "label": "Letter Q Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_r",
+          "label": "Letter R Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_s",
+          "label": "Letter S Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_t",
+          "label": "Letter T Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_u",
+          "label": "Letter U Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_v",
+          "label": "Letter V Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_w",
+          "label": "Letter W Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_x",
+          "label": "Letter X Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_y",
+          "label": "Letter Y Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        },
+        {
+          "type": "image_picker",
+          "id": "img_z",
+          "label": "Letter Z Image",
+          "visible_if": "{{ block.settings.use_metafield == false }}"
+        }
+      ]
+    },
+    {
+      "type": "patch_item",
+      "name": "Single Patch Item",
+      "settings": [
+        {
+          "type": "image_picker",
+          "id": "patch_image",
+          "label": "Patch Image"
+        },
+        {
+          "type": "text",
+          "id": "patch_name",
+          "label": "Patch Name",
+          "default": "Cute Bunny"
+        },
+        {
+          "type": "text",
+          "id": "category_id",
+          "label": "Assign to Category ID",
+          "default": "cat-1",
+          "info": "Match the Category ID from your Character Category blocks"
         }
       ]
     },
@@ -1615,161 +1345,69 @@
           "default": "#FFFFFF"
         }
       ]
-    },
+    }
+  ],
+  "presets": [
     {
-      "type": "alphabet_category",
-      "name": "Alphabet Category",
-      "settings": [
+      "name": "Atelier Custom Product",
+      "blocks": [
         {
-          "type": "text",
-          "id": "title",
-          "label": "Category Title",
-          "default": "Category 1 (Alphabet)"
+          "type": "atelier-customizer"
         },
         {
-          "type": "text",
-          "id": "cat_id",
-          "label": "Category ID",
-          "default": "cat-1-alpha"
+          "type": "character_category",
+          "settings": {
+            "title": "Cute Animals"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_a",
-          "label": "Letter A Image"
+          "type": "character_category",
+          "settings": {
+            "title": "Food & Snacks"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_b",
-          "label": "Letter B Image"
+          "type": "alphabet_category",
+          "settings": {
+            "title": "Black capital letters"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_c",
-          "label": "Letter C Image"
+          "type": "alphabet_category",
+          "settings": {
+            "title": "White capital letters"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_d",
-          "label": "Letter D Image"
+          "type": "thread_color",
+          "settings": {
+            "color_name": "White",
+            "color": "#FFFFFF"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_e",
-          "label": "Letter E Image"
+          "type": "thread_color",
+          "settings": {
+            "color_name": "Soft Pink",
+            "color": "#FFB6C1"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_f",
-          "label": "Letter F Image"
+          "type": "thread_color",
+          "settings": {
+            "color_name": "Electric Blue",
+            "color": "#00E5FF"
+          }
         },
         {
-          "type": "image_picker",
-          "id": "img_g",
-          "label": "Letter G Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_h",
-          "label": "Letter H Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_i",
-          "label": "Letter I Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_j",
-          "label": "Letter J Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_k",
-          "label": "Letter K Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_l",
-          "label": "Letter L Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_m",
-          "label": "Letter M Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_n",
-          "label": "Letter N Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_o",
-          "label": "Letter O Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_p",
-          "label": "Letter P Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_q",
-          "label": "Letter Q Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_r",
-          "label": "Letter R Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_s",
-          "label": "Letter S Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_t",
-          "label": "Letter T Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_u",
-          "label": "Letter U Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_v",
-          "label": "Letter V Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_w",
-          "label": "Letter W Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_x",
-          "label": "Letter X Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_y",
-          "label": "Letter Y Image"
-        },
-        {
-          "type": "image_picker",
-          "id": "img_z",
-          "label": "Letter Z Image"
+          "type": "thread_color",
+          "settings": {
+            "color_name": "Golden Yellow",
+            "color": "#FFD700"
+          }
         }
       ]
     }
-  ],
-  "disabled_on": {
-    "groups": [
-      "header",
-      "footer"
-    ]
-  }
+  ]
 }
 {% endschema %}
