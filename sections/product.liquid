@@ -1,8 +1,4 @@
-{% if product.tags contains 'addon' or product.type == 'Addon' or product.tags contains 'hidden' %}
-  <script>
-    window.location.href = "{{ routes.root_url | default: '/' }}";
-  </script>
-{% endif %}
+
 {% comment %}
   Atelier / Joy Bag Custom Product Section
   Supports:
@@ -831,10 +827,17 @@
         if (addToCartBtn) {
           if (!matchedVariant.available) {
             addToCartBtn.disabled = true;
-            const btnSpan = addToCartBtn.querySelector('span');
-            if (btnSpan) btnSpan.innerText = 'SOLD OUT';
+            const btnText = document.getElementById('add-to-cart-text');
+            if (btnText) btnText.innerHTML = 'SOLD OUT';
           } else {
             addToCartBtn.disabled = false;
+            const btnText = document.getElementById('add-to-cart-text');
+            if (btnText && !btnText.innerHTML.includes('ADD TO CART')) {
+              btnText.innerHTML = `ADD TO CART • <span id="podifai-btn-price-display"></span>`;
+              if (window.PodifaiCustomizer && window.PodifaiCustomizer.updatePrice) {
+                window.PodifaiCustomizer.updatePrice();
+              }
+            }
           }
         }
       }
