@@ -1,4 +1,3 @@
-
 {% comment %}
   Atelier / Joy Bag Custom Product Section
   Supports:
@@ -15,7 +14,12 @@
   <div class="product-media-column">
     <div class="product-images" id="product-media-gallery">
       {% assign active_variant = product.selected_or_first_available_variant %}
-      {% assign active_img = active_variant.featured_media | default: active_variant.featured_image | default: product.featured_media | default: product.featured_image | default: product.images.first %}
+      {% assign active_img = active_variant.featured_media
+        | default: active_variant.featured_image
+        | default: product.featured_media
+        | default: product.featured_image
+        | default: product.images.first
+      %}
 
       {% assign found_active = false %}
       {% for image in product.images %}
@@ -66,8 +70,10 @@
       {% if product.images.size == 0 and product.media.size == 0 %}
         <div class="product-image-wrapper active">
           <img
-            src="https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=1000&q=80"
+            src="https://res.cloudinary.com/tifgkltm/image/upload/v1787389774/podifai_customizations/hl3mfkfyxjzk3o3s5576.png"
             alt="{{ product.title }}"
+            height=""
+            width=""
             class="product-main-image"
           >
         </div>
@@ -85,201 +91,343 @@
         id="podifai-product-price"
         data-base-price="{{ product.selected_or_first_available_variant.price | default: product.price }}"
       >
-        <span id="podifai-price-display">{{ product.selected_or_first_available_variant.price | default: product.price | money }}</span>
+        <span class="product-price-current" id="podifai-price-display">
+          {{- product.selected_or_first_available_variant.price | default: product.price | money -}}
+        </span>
+        {% if product.compare_at_price > product.price or product.price_varies %}
+          <span class="product-price-from">from {{ product.price_min | default: product.price | money }}</span>
+        {% endif %}
       </div>
     </div>
 
-    {% form 'product', product, class: 'product-main-form', id: 'product-form' %}
-      <input type="hidden" name="properties[Customization Preview]" class="podifai-preview-input" value="">
-      <input type="hidden" name="properties[_Customization Data]" class="podifai-data-input" value="">
-      
-      {% assign current_variant = product.selected_or_first_available_variant %}
-      <input type="hidden" name="id" id="selected-variant-id" value="{{ current_variant.id }}">
+    {%- assign product_form_id = 'product-form-' | append: section.id -%}
+    <product-form-component
+      data-section-id="{{ section.id }}"
+      data-product-id="{{ product.id }}"
+      data-product-url="{{ product.url }}"
+      on:submit="/handleSubmit"
+    >
+      <div
+        class="visually-hidden"
+        aria-live="assertive"
+        role="status"
+        aria-atomic="true"
+        ref="liveRegion"
+        style="display: none;"
+      ></div>
+      <span class="product-form-text__error hidden" ref="addToCartTextError"></span>
 
-      <!-- Dynamic Variant Options (Only Rendered If Product Actually Has Variants) -->
-      {% unless product.has_only_default_variant %}
-        {% comment %} 1. Render Size First {% endcomment %}
-        {% for option in product.options_with_values %}
-          {% assign downcase_name = option.name | downcase %}
-          {% assign opt_idx = forloop.index0 %}
-          {% if downcase_name == 'size' %}
-            <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
-              <div class="variant-option-header">
-                <span class="variant-option-label">
-                  Pick your {{ option.name | downcase }}: 
-                  <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
-                </span>
-                <div class="size-guide-wrapper">
-                  <span class="size-guide-question">What fits?</span>
-                  <button type="button" class="size-guide-link" onclick="scrollToSizeGuide()">Size Guide</button>
+      {% form 'product', product, class: 'product-main-form', id: product_form_id, data-type: 'add-to-cart-form' %}
+        <input type="hidden" name="properties[Customization Preview]" class="podifai-preview-input" value="">
+        <input type="hidden" name="properties[_Customization Data]" class="podifai-data-input" value="">
+
+        {% assign current_variant = product.selected_or_first_available_variant %}
+        <input type="hidden" name="id" id="selected-variant-id" ref="variantId" value="{{ current_variant.id }}">
+
+        <!-- Dynamic Variant Options (Only Rendered If Product Actually Has Variants) -->
+        {% unless product.has_only_default_variant %}
+          {% comment %} 1. Render Size First (Step 1) {% endcomment %}
+          {% for option in product.options_with_values %}
+            {% assign downcase_name = option.name | downcase %}
+            {% assign opt_idx = forloop.index0 %}
+            {% if downcase_name == 'size' %}
+              <div
+                class="variant-option-group variant-option-group--size"
+                data-option-index="{{ opt_idx }}"
+                data-option-name="{{ option.name | escape }}"
+              >
+                <div class="variant-option-header">
+                  <span class="variant-option-label">
+                    <span class="step-badge">1</span> Pick your {{ option.name | downcase }}:
+                    <strong class="selected-option-value">
+                      {{- option.selected_value | default: option.values.first -}}
+                    </strong>
+                  </span>
+                  <div class="size-guide-wrapper">
+                    <button type="button" class="size-guide-link" onclick="openSizeGuideModal('{{ section.id }}')">
+                      Size guide
+                    </button>
+                  </div>
+                </div>
+                <div class="size-pill-swatches">
+                  {% for value in option.values %}
+                    {% assign matched_v = null %}
+                    {% for v in product.variants %}
+                      {% if v.options[opt_idx] == value %}
+                        {% assign matched_v = v %}
+                        {% break %}
+                      {% endif %}
+                    {% endfor %}
+                    {% assign img_url = matched_v.featured_media
+                      | default: matched_v.featured_image
+                      | default: product.featured_image
+                    %}
+                    {% assign val_down = value | downcase %}
+                    {% assign size_desc = '' %}
+                    {% if val_down contains 'small' %}
+                      {% assign size_desc = section.settings.size_small_desc
+                        | default: '8" × 4" × 3" · Compact and lightweight for everyday essentials.'
+                      %}
+                    {% elsif val_down contains 'medium' %}
+                      {% assign size_desc = section.settings.size_medium_desc
+                        | default: '10" × 4" × 4" · Fits your water bottle, wallet, keys, and daily essentials.'
+                      %}
+                    {% elsif val_down contains 'large' %}
+                      {% assign size_desc = section.settings.size_large_desc
+                        | default: '10.5" × 4" × 5" · A proper carry-all — add a power bank, mini umbrella or snacks.'
+                      %}
+                    {% else %}
+                      {% assign size_desc = section.settings.size_general_desc | default: '' %}
+                    {% endif %}
+                    <label class="size-pill-label {% if option.selected_value == value or forloop.first %}active{% endif %}">
+                      <input
+                        type="radio"
+                        name="option-{{ option.name | handleize }}"
+                        value="{{ value | escape }}"
+                        class="size-pill-input"
+                        data-option-index="{{ opt_idx }}"
+                        data-size-desc="{{ size_desc | escape }}"
+                        data-image-id="{{ img_url.id }}"
+                        data-image-url="{{ img_url | image_url: width: 1200 }}"
+                        {% if option.selected_value == value or forloop.first %}
+                          checked
+                        {% endif %}
+                      >
+                      <span class="size-pill-text">{{ value }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+                <div class="size-description-container">
+                  <p class="size-description-text" id="size-description-text">
+                    {% assign first_val = option.selected_value | default: option.values.first | downcase %}
+                    {% if first_val contains 'small' %}
+                      {{
+                        section.settings.size_small_desc
+                        | default: '8" × 4" × 3" · Compact and lightweight for everyday essentials.'
+                      }}
+                    {% elsif first_val contains 'medium' %}
+                      {{
+                        section.settings.size_medium_desc
+                        | default: '10" × 4" × 4" · Fits your water bottle, wallet, keys, and daily essentials.'
+                      }}
+                    {% elsif first_val contains 'large' %}
+                      {{
+                        section.settings.size_large_desc
+                        | default: '10.5" × 4" × 5" · A proper carry-all — add a power bank, mini umbrella or snacks.'
+                      }}
+                    {% else %}
+                      {{ section.settings.size_general_desc }}
+                    {% endif %}
+                  </p>
                 </div>
               </div>
-              <div class="size-pill-swatches">
-                {% for value in option.values %}
-                  {% assign matched_v = nil %}
-                  {% for v in product.variants %}
-                    {% if v.options[opt_idx] == value %}
-                      {% assign matched_v = v %}
-                      {% break %}
+            {% endif %}
+          {% endfor %}
+
+          {% comment %} 2. Render Color / Colour Second (Step 2) {% endcomment %}
+          {% for option in product.options_with_values %}
+            {% assign downcase_name = option.name | downcase %}
+            {% assign opt_idx = forloop.index0 %}
+            {% if downcase_name == 'color' or downcase_name == 'colour' %}
+              <div
+                class="variant-option-group variant-option-group--colour"
+                data-option-index="{{ opt_idx }}"
+                data-option-name="{{ option.name | escape }}"
+              >
+                <div class="variant-option-header">
+                  <span class="variant-option-label">
+                    <span class="step-badge">2</span> Pick your {{ option.name | downcase }}:
+                    <strong class="selected-option-value">
+                      {{- option.selected_value | default: option.values.first -}}
+                    </strong>
+                  </span>
+                </div>
+                <div class="color-circle-swatches">
+                  {% for value in option.values %}
+                    {% assign matched_v = null %}
+                    {% for v in product.variants %}
+                      {% if v.options[opt_idx] == value %}
+                        {% assign matched_v = v %}
+                        {% break %}
+                      {% endif %}
+                    {% endfor %}
+                    {% assign img_url = matched_v.featured_media
+                      | default: matched_v.featured_image
+                      | default: product.featured_image
+                    %}
+
+                    {% assign val_down = value | downcase %}
+                    {% assign bg_color = value.swatch.color %}
+                    {% if bg_color == blank %}
+                      {% if val_down contains 'butter' or val_down contains 'cream' %}
+                        {% assign bg_color = '#F5F2DC' %}
+                      {% elsif val_down contains 'bubblegum' or val_down contains 'bubble' %}
+                        {% assign bg_color = '#FF69B4' %}
+                      {% elsif val_down contains 'jet' or val_down contains 'black' %}
+                        {% assign bg_color = '#1A1A1A' %}
+                      {% elsif val_down contains 'electric' or val_down contains 'orange' %}
+                        {% assign bg_color = '#FF5722' %}
+                      {% elsif val_down contains 'sky' or val_down contains 'blue' %}
+                        {% assign bg_color = '#87CEEB' %}
+                      {% elsif val_down contains 'lavender'
+                        or val_down contains 'purple'
+                        or val_down contains 'lilac'
+                      %}
+                        {% assign bg_color = '#A388A8' %}
+                      {% elsif val_down contains 'pink' %}
+                        {% assign bg_color = '#FFB6C1' %}
+                      {% elsif val_down contains 'white' %}
+                        {% assign bg_color = '#FFFFFF' %}
+                      {% elsif val_down contains 'green' %}
+                        {% assign bg_color = '#4CAF50' %}
+                      {% elsif val_down contains 'yellow' %}
+                        {% assign bg_color = '#FFEB3B' %}
+                      {% elsif val_down contains 'red' %}
+                        {% assign bg_color = '#E53935' %}
+                      {% elsif val_down contains 'sand' or val_down contains 'beige' %}
+                        {% assign bg_color = '#D1C2A5' %}
+                      {% elsif val_down contains 'grey' or val_down contains 'gray' %}
+                        {% assign bg_color = '#9E9E9E' %}
+                      {% else %}
+                        {% assign bg_color = val_down | split: ' ' | last %}
+                      {% endif %}
                     {% endif %}
-                  {% endfor %}
-                  {% assign img_url = matched_v.featured_media | default: matched_v.featured_image | default: product.featured_image %}
-                  <label class="size-pill-label {% if option.selected_value == value or forloop.first %}active{% endif %}">
-                    <input
-                      type="radio"
-                      name="option-{{ option.name | handleize }}"
-                      value="{{ value | escape }}"
-                      class="size-pill-input"
+
+                    <button
+                      type="button"
+                      class="color-swatch-btn {% if option.selected_value == value or forloop.first %}active{% endif %}"
                       data-option-index="{{ opt_idx }}"
+                      data-option-value="{{ value | escape }}"
+                      data-variant-id="{{ matched_v.id }}"
                       data-image-id="{{ img_url.id }}"
                       data-image-url="{{ img_url | image_url: width: 1200 }}"
-                      {% if option.selected_value == value or forloop.first %}checked{% endif %}
-                    >
-                    <span class="size-pill-text">{{ value }}</span>
-                  </label>
-                {% endfor %}
-              </div>
-            </div>
-          {% endif %}
-        {% endfor %}
-
-        {% comment %} 2. Render Color / Colour Second {% endcomment %}
-        {% for option in product.options_with_values %}
-          {% assign downcase_name = option.name | downcase %}
-          {% assign opt_idx = forloop.index0 %}
-          {% if downcase_name == 'color' or downcase_name == 'colour' %}
-            <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
-              <div class="variant-option-header">
-                <span class="variant-option-label">
-                  Pick your {{ option.name | downcase }}: 
-                  <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
-                </span>
-              </div>
-              <div class="color-circle-swatches">
-                {% for value in option.values %}
-                  {% assign matched_v = nil %}
-                  {% for v in product.variants %}
-                    {% if v.options[opt_idx] == value %}
-                      {% assign matched_v = v %}
-                      {% break %}
-                    {% endif %}
+                      style="background-color: {{ bg_color }}; {% if value.swatch.image %}background-image: url('{{ value.swatch.image | image_url: width: 64 }}'); background-size: cover;{% endif %}"
+                      title="{{ value }}"
+                      aria-label="{{ value }}"
+                    ></button>
                   {% endfor %}
-                  {% assign img_url = matched_v.featured_media | default: matched_v.featured_image | default: product.featured_image %}
-
-                  {% assign val_down = value | downcase %}
-                  {% assign bg_color = value.swatch.color %}
-                  {% if bg_color == blank %}
-                    {% if val_down contains 'butter' or val_down contains 'cream' %}
-                      {% assign bg_color = '#F5F2DC' %}
-                    {% elsif val_down contains 'bubblegum' or val_down contains 'bubble' %}
-                      {% assign bg_color = '#FF69B4' %}
-                    {% elsif val_down contains 'jet' or val_down contains 'black' %}
-                      {% assign bg_color = '#1A1A1A' %}
-                    {% elsif val_down contains 'electric' or val_down contains 'orange' %}
-                      {% assign bg_color = '#FF5722' %}
-                    {% elsif val_down contains 'sky' or val_down contains 'blue' %}
-                      {% assign bg_color = '#87CEEB' %}
-                    {% elsif val_down contains 'lavender' or val_down contains 'purple' %}
-                      {% assign bg_color = '#C8A2C8' %}
-                    {% elsif val_down contains 'pink' %}
-                      {% assign bg_color = '#FFB6C1' %}
-                    {% elsif val_down contains 'white' %}
-                      {% assign bg_color = '#FFFFFF' %}
-                    {% elsif val_down contains 'green' %}
-                      {% assign bg_color = '#4CAF50' %}
-                    {% elsif val_down contains 'yellow' %}
-                      {% assign bg_color = '#FFEB3B' %}
-                    {% elsif val_down contains 'red' %}
-                      {% assign bg_color = '#E53935' %}
-                    {% elsif val_down contains 'grey' or val_down contains 'gray' %}
-                      {% assign bg_color = '#9E9E9E' %}
-                    {% else %}
-                      {% assign bg_color = val_down | split: ' ' | last %}
-                    {% endif %}
-                  {% endif %}
-
-                  <button
-                    type="button"
-                    class="color-swatch-btn {% if option.selected_value == value or forloop.first %}active{% endif %}"
-                    data-option-index="{{ opt_idx }}"
-                    data-option-value="{{ value | escape }}"
-                    data-variant-id="{{ matched_v.id }}"
-                    data-image-id="{{ img_url.id }}"
-                    data-image-url="{{ img_url | image_url: width: 1200 }}"
-                    style="background-color: {{ bg_color }}; {% if value.swatch.image %}background-image: url('{{ value.swatch.image | image_url: width: 64 }}'); background-size: cover;{% endif %}"
-                    title="{{ value }}"
-                    aria-label="{{ value }}"
-                  ></button>
-                {% endfor %}
+                </div>
               </div>
-            </div>
-          {% endif %}
-        {% endfor %}
+            {% endif %}
+          {% endfor %}
 
-        {% comment %} 3. Render Other Remaining Options {% endcomment %}
-        {% for option in product.options_with_values %}
-          {% assign downcase_name = option.name | downcase %}
-          {% assign opt_idx = forloop.index0 %}
-          {% unless downcase_name == 'size' or downcase_name == 'color' or downcase_name == 'colour' %}
-            <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
-              <div class="variant-option-header">
-                <span class="variant-option-label">
-                  Pick your {{ option.name | downcase }}: 
-                  <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
-                </span>
-              </div>
-              <div class="size-pill-swatches">
-                {% for value in option.values %}
-                  {% assign matched_v = nil %}
-                  {% for v in product.variants %}
-                    {% if v.options[opt_idx] == value %}
-                      {% assign matched_v = v %}
-                      {% break %}
-                    {% endif %}
+          {% comment %} 3. Render Other Remaining Options {% endcomment %}
+          {% for option in product.options_with_values %}
+            {% assign downcase_name = option.name | downcase %}
+            {% assign opt_idx = forloop.index0 %}
+            {% unless downcase_name == 'size' or downcase_name == 'color' or downcase_name == 'colour' %}
+              <div
+                class="variant-option-group"
+                data-option-index="{{ opt_idx }}"
+                data-option-name="{{ option.name | escape }}"
+              >
+                <div class="variant-option-header">
+                  <span class="variant-option-label">
+                    Pick your {{ option.name | downcase }}:
+                    <strong class="selected-option-value">
+                      {{- option.selected_value | default: option.values.first -}}
+                    </strong>
+                  </span>
+                </div>
+                <div class="size-pill-swatches">
+                  {% for value in option.values %}
+                    {% assign matched_v = null %}
+                    {% for v in product.variants %}
+                      {% if v.options[opt_idx] == value %}
+                        {% assign matched_v = v %}
+                        {% break %}
+                      {% endif %}
+                    {% endfor %}
+                    {% assign img_url = matched_v.featured_media
+                      | default: matched_v.featured_image
+                      | default: product.featured_image
+                    %}
+                    <label class="size-pill-label {% if option.selected_value == value or forloop.first %}active{% endif %}">
+                      <input
+                        type="radio"
+                        name="option-{{ option.name | handleize }}"
+                        value="{{ value | escape }}"
+                        class="size-pill-input"
+                        data-option-index="{{ opt_idx }}"
+                        data-image-id="{{ img_url.id }}"
+                        data-image-url="{{ img_url | image_url: width: 1200 }}"
+                        {% if option.selected_value == value or forloop.first %}
+                          checked
+                        {% endif %}
+                      >
+                      <span class="size-pill-text">{{ value }}</span>
+                    </label>
                   {% endfor %}
-                  {% assign img_url = matched_v.featured_media | default: matched_v.featured_image | default: product.featured_image %}
-                  <label class="size-pill-label {% if option.selected_value == value or forloop.first %}active{% endif %}">
-                    <input
-                      type="radio"
-                      name="option-{{ option.name | handleize }}"
-                      value="{{ value | escape }}"
-                      class="size-pill-input"
-                      data-option-index="{{ opt_idx }}"
-                      data-image-id="{{ img_url.id }}"
-                      data-image-url="{{ img_url | image_url: width: 1200 }}"
-                      {% if option.selected_value == value or forloop.first %}checked{% endif %}
-                    >
-                    <span class="size-pill-text">{{ value }}</span>
-                  </label>
-                {% endfor %}
+                </div>
               </div>
+            {% endunless %}
+          {% endfor %}
+        {% endunless %}
+
+        <!-- Steps 3 & 4: Customizer Block (Patches & Embroidery) -->
+        {% assign customizer_block = section.blocks
+          | where: 'type', 'atelier-customizer'
+          | first
+          | default: section.blocks
+          | where: 'type', 'podifai-customizer'
+          | first
+        %}
+        {% render 'atelier-customizer', block: customizer_block %}
+
+        <!-- Quantity Selector & Add to Cart CTA -->
+        <div class="product-submit-row">
+          {% if section.settings.show_quantity_selector %}
+            <div class="product-quantity-wrapper">
+              <button
+                type="button"
+                class="quantity-btn quantity-btn-minus"
+                id="qty-minus-btn"
+                aria-label="Decrease quantity"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                name="quantity"
+                id="product-quantity-input"
+                class="quantity-input"
+                value="1"
+                min="1"
+                max="99"
+                readonly
+              >
+              <button
+                type="button"
+                class="quantity-btn quantity-btn-plus"
+                id="qty-plus-btn"
+                aria-label="Increase quantity"
+              >
+                +
+              </button>
             </div>
-          {% endunless %}
-        {% endfor %}
-      {% endunless %}
+          {% else %}
+            <input
+              type="hidden"
+              name="quantity"
+              id="product-quantity-input"
+              class="quantity-input"
+              value="1"
+            >
+          {% endif %}
 
-      <!-- Steps 3 & 4: Customizer Block (Patches & Embroidery) -->
-      {% assign customizer_block = section.blocks | where: "type", "atelier-customizer" | first | default: section.blocks | where: "type", "podifai-customizer" | first %}
-      {% render 'atelier-customizer', block: customizer_block %}
-
-      <!-- Quantity Selector & Add to Cart CTA -->
-      <div class="product-submit-row">
-        <div class="product-quantity-wrapper">
-          <button type="button" class="quantity-btn quantity-btn-minus" id="qty-minus-btn" aria-label="Decrease quantity">−</button>
-          <input type="number" name="quantity" id="product-quantity-input" class="quantity-input" value="1" min="1" max="99" readonly>
-          <button type="button" class="quantity-btn quantity-btn-plus" id="qty-plus-btn" aria-label="Increase quantity">+</button>
+          <add-to-cart-component style="flex: 1; width: 100%;">
+            <button type="submit" name="add" class="product-add-to-cart-btn" id="add-to-cart-btn" ref="addToCartButton">
+              <span id="add-to-cart-text"
+                >Add to bag ·
+                <span id="podifai-btn-price-display">
+                  {{- product.selected_or_first_available_variant.price | default: product.price | money -}}
+                </span></span
+              >
+            </button>
+          </add-to-cart-component>
         </div>
-
-        <button type="submit" class="product-add-to-cart-btn" id="add-to-cart-btn">
-          <svg class="cart-btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <path d="M16 10a4 4 0 0 1-8 0"></path>
-          </svg>
-          <span id="add-to-cart-text">ADD TO CART • <span id="podifai-btn-price-display">{{ product.selected_or_first_available_variant.price | default: product.price | money }}</span></span>
-        </button>
-      </div>
-    {% endform %}
+      {% endform %}
+    </product-form-component>
 
     <!-- Collapsible Accordions: Description, Care, Design -->
     <div class="product-accordions">
@@ -289,7 +437,12 @@
           <span class="accordion-chevron">⌵</span>
         </summary>
         <div class="product-accordion-body">
-          <p>{{ product.description | default: 'Our signature Joy Bag designed for daily versatility. Personalize with character patches, alphabet letters, and custom embroidery.' }}</p>
+          <p>
+            {{
+              product.description
+              | default: 'Our signature Joy Bag designed for daily versatility. Personalize with character patches, alphabet letters, and custom embroidery.'
+            }}
+          </p>
         </div>
       </details>
 
@@ -306,23 +459,83 @@
       <details class="product-accordion-item">
         <summary class="product-accordion-summary">
           <span>DESIGN</span>
-          <span class="accordion-chevron">⌵</span>
+          <summary class="accordion-chevron">⌵</summary>
         </summary>
         <div class="product-accordion-body">
-          <p>Made from durable premium nylon fabric with reinforced stitching, water-resistant lining, and custom metal hardware.</p>
+          <p>
+            Made from durable premium nylon fabric with reinforced stitching, water-resistant lining, and custom metal
+            hardware.
+          </p>
         </div>
       </details>
     </div>
   </div>
 </div>
 
+{% comment %} Size Guide Popup Modal {% endcomment %}
+<div
+  id="SizeGuideModal-{{ section.id }}"
+  class="size-guide-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  style="display: none;"
+>
+  <div class="size-guide-modal__backdrop" onclick="closeSizeGuideModal('{{ section.id }}')"></div>
+  <div class="size-guide-modal__content">
+    <button
+      type="button"
+      class="size-guide-modal__close"
+      aria-label="Close"
+      onclick="closeSizeGuideModal('{{ section.id }}')"
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <div class="size-guide-modal__body">
+      {% if section.settings.size_guide_image != blank %}
+        <img
+          src="{{ section.settings.size_guide_image | image_url: width: 1400 }}"
+          alt="{{ section.settings.size_guide_image.alt | default: 'Size Guide Chart' | escape }}"
+          class="size-guide-modal__img"
+          loading="lazy"
+          width="{{ section.settings.size_guide_image.width }}"
+          height="{{ section.settings.size_guide_image.height }}"
+        >
+      {% else %}
+        <div class="size-guide-modal__empty">
+          <p><strong>Size Guide</strong></p>
+          <p>Please upload a Size Guide image in the Theme Customizer under this section's settings.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
 <style>
   :root {
-    --podifai-green: {{ section.settings.accent_color | default: '#108A48' }};
-    --podifai-green-light: #EBF7EE;
-    --podifai-heading-color: {{ section.settings.heading_color | default: '#2b2b2b' }};
-    --podifai-price-color: {{ section.settings.price_color | default: '#555555' }};
+    --podifai-primary-btn-bg: {{ section.settings.primary_button_color | default: section.settings.accent_color | default: '#E85A37' }};
+    --podifai-primary-btn-text: {{ section.settings.primary_button_text_color | default: '#FFFFFF' }};
+    --podifai-atc-btn-bg: {{ section.settings.atc_button_color | default: '#5C314C' }};
+    --podifai-atc-btn-text: {{ section.settings.atc_button_text_color | default: '#FFFFFF' }};
+    --podifai-accent-color: {{ section.settings.accent_color | default: section.settings.primary_button_color | default: '#E85A37' }};
+    --podifai-green: {{ section.settings.accent_color | default: section.settings.primary_button_color | default: '#E85A37' }};
+    --podifai-heading-color: {{ section.settings.heading_color | default: '#1a1a1a' }};
+    --podifai-price-color: {{ section.settings.price_color | default: '#1a1a1a' }};
     --podifai-body-color: {{ section.settings.body_text_color | default: '#666666' }};
+    --podifai-card-border: #EAE6E1;
+    --podifai-card-bg: #FAF8F5;
   }
 
   .product-page-container {
@@ -418,21 +631,49 @@
   }
 
   .product-header {
-    margin-bottom: 24px;
+    margin-bottom: 20px;
   }
 
   .product-title {
     font-family: Georgia, "Playfair Display", "Times New Roman", serif;
     font-size: 2.2rem;
-    font-weight: 400;
+    font-weight: 700;
     margin: 0 0 6px 0;
     color: var(--podifai-heading-color);
     letter-spacing: -0.01em;
   }
 
   .product-price {
-    font-size: 0.95rem;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 1.15rem;
+    font-weight: 700;
     color: var(--podifai-price-color);
+  }
+
+  .product-price-from {
+    font-size: 0.88rem;
+    font-weight: 400;
+    color: #888888;
+  }
+
+  /* Step Number Badge */
+  .step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: var(--podifai-primary-btn-bg);
+    color: var(--podifai-primary-btn-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    margin-right: 6px;
+    vertical-align: middle;
+    flex-shrink: 0;
   }
 
   /* Variant Selection Groups */
@@ -448,50 +689,61 @@
   }
 
   .variant-option-label {
-    font-size: 0.88rem;
+    font-size: 0.92rem;
     font-weight: 500;
-    color: var(--podifai-green);
+    color: #1a1a1a;
+    display: flex;
+    align-items: center;
+  }
+
+  .variant-option-label strong {
+    font-weight: 700;
+    margin-left: 4px;
   }
 
   .size-guide-wrapper {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.8rem;
-  }
-
-  .size-guide-question {
-    color: var(--podifai-green);
   }
 
   .size-guide-link {
     background: none;
     border: none;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     text-decoration: underline;
-    color: var(--podifai-green);
+    color: #777777;
     cursor: pointer;
     padding: 0;
+    transition: color 0.2s ease;
   }
 
-  /* Size Radio Pills with Green Borders */
+  .size-guide-link:hover {
+    color: #1a1a1a;
+  }
+
+  /* Size Radio Pills */
   .size-pill-swatches {
     display: flex;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
   }
 
   .size-pill-label {
     flex: 1;
-    min-width: 100px;
+    min-width: 90px;
     text-align: center;
-    border: 1px solid var(--podifai-green);
-    border-radius: 6px;
-    padding: 8px 12px;
+    border: 1.5px solid #E2E2E2;
+    border-radius: 8px;
+    padding: 10px 14px;
     cursor: pointer;
     user-select: none;
     background: #ffffff;
     transition: all 0.2s ease;
+  }
+
+  .size-pill-label:hover {
+    border-color: var(--podifai-primary-btn-bg);
   }
 
   .size-pill-input {
@@ -499,37 +751,48 @@
   }
 
   .size-pill-text {
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: var(--podifai-green);
-  }
-
-  .size-pill-label:hover {
-    background: var(--podifai-green-light);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    transition: color 0.2s ease;
   }
 
   .size-pill-label.active {
-    border-color: var(--podifai-green);
-    background-color: var(--podifai-green);
+    border-color: var(--podifai-primary-btn-bg);
+    background-color: var(--podifai-primary-btn-bg);
   }
 
   .size-pill-label.active .size-pill-text {
-    color: #ffffff;
+    color: var(--podifai-primary-btn-text);
   }
 
-  /* Color Swatches (Clean Round Buttons with Ring, No Checkmark) */
+  /* Size Dynamic Description */
+  .size-description-container {
+    margin-top: 8px;
+    min-height: 18px;
+  }
+
+  .size-description-text {
+    font-size: 0.82rem;
+    color: #888888;
+    line-height: 1.45;
+    margin: 0;
+  }
+
+  /* Color Swatches */
   .color-circle-swatches {
     display: flex;
     gap: 12px;
     flex-wrap: wrap;
+    align-items: center;
   }
 
   .color-swatch-btn {
     position: relative;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
-    border: 1.5px solid rgba(0, 0, 0, 0.12);
+    border: 1px solid rgba(0, 0, 0, 0.12);
     cursor: pointer;
     display: inline-block;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -542,7 +805,7 @@
   }
 
   .color-swatch-btn.active {
-    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--podifai-green);
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--podifai-primary-btn-bg);
     border-color: transparent;
   }
 
@@ -551,16 +814,16 @@
     display: flex;
     gap: 12px;
     align-items: center;
-    margin: 20px 0 24px 0;
+    margin: 16px 0 24px 0;
   }
 
   .product-quantity-wrapper {
     display: inline-flex;
     align-items: center;
-    border: 1.5px solid #d1fae5;
-    border-radius: 6px;
+    border: 1.5px solid #D3D3D3;
+    border-radius: 8px;
     background: #ffffff;
-    height: 48px;
+    height: 52px;
     box-sizing: border-box;
     overflow: hidden;
   }
@@ -572,16 +835,12 @@
     height: 100%;
     font-size: 1.2rem;
     font-weight: 500;
-    color: var(--podifai-green);
+    color: #333333;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     transition: background-color 0.2s ease;
-  }
-
-  .quantity-btn:hover {
-    background-color: var(--podifai-green-light);
   }
 
   .quantity-input {
@@ -604,34 +863,30 @@
   }
 
   .product-add-to-cart-btn {
-    flex: 1;
-    height: 48px;
-    background-color: #000000;
-    color: #ffffff;
-    font-size: 0.92rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    width: 100%;
+    height: 52px;
+    background-color: var(--podifai-atc-btn-bg);
+    color: var(--podifai-atc-btn-text);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
     padding: 0 24px;
-    transition: background-color 0.2s ease, transform 0.1s ease;
+    transition: opacity 0.2s ease, transform 0.1s ease;
   }
 
   .product-add-to-cart-btn:hover {
-    background-color: #222222;
+    opacity: 0.93;
   }
 
   .product-add-to-cart-btn:active {
     transform: scale(0.99);
-  }
-
-  .cart-btn-icon {
-    stroke: #ffffff;
   }
 
   /* Accordions */
@@ -649,7 +904,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 16px 0;
-    font-weight: 500;
+    font-weight: 600;
     font-size: 0.82rem;
     letter-spacing: 0.04em;
     cursor: pointer;
@@ -678,6 +933,106 @@
     color: var(--podifai-body-color);
     line-height: 1.6;
   }
+
+  /* Size Guide Modal Popup */
+  .size-guide-modal {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+  }
+
+  .size-guide-modal.is-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .size-guide-modal__backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    cursor: pointer;
+  }
+
+  .size-guide-modal__content {
+    position: relative;
+    background: #ffffff;
+    border-radius: 12px;
+    max-width: min(90vw, 750px);
+    max-height: 88vh;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transform: scale(0.94);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 2;
+  }
+
+  .size-guide-modal.is-open .size-guide-modal__content {
+    transform: scale(1);
+  }
+
+  .size-guide-modal__close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #ffffff;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, transform 0.2s ease;
+    z-index: 10;
+    padding: 0;
+  }
+
+  .size-guide-modal__close:hover {
+    background: rgba(0, 0, 0, 0.9);
+    transform: scale(1.08);
+  }
+
+  .size-guide-modal__body {
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .size-guide-modal__img {
+    max-width: 100%;
+    max-height: calc(88vh - 30px);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 8px;
+    display: block;
+  }
+
+  .size-guide-modal__empty {
+    padding: 40px 30px;
+    text-align: center;
+    color: #555;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
 </style>
 
 <script id="podifai-product-variants-json" type="application/json">
@@ -686,7 +1041,7 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', () => {
-    // Quantity Stepper
+    // Quantity Stepper (if enabled)
     const qtyInput = document.getElementById('product-quantity-input');
     const minusBtn = document.getElementById('qty-minus-btn');
     const plusBtn = document.getElementById('qty-plus-btn');
@@ -729,6 +1084,18 @@
     const priceContainer = document.getElementById('podifai-product-price');
     const addToCartBtn = document.getElementById('add-to-cart-btn');
 
+    // Dynamic Size Description Switcher
+    function updateSizeDescription() {
+      const checkedSize = document.querySelector(
+        '.variant-option-group--size .size-pill-input:checked, .size-pill-input:checked'
+      );
+      const descEl = document.getElementById('size-description-text');
+      if (descEl && checkedSize) {
+        const desc = checkedSize.dataset.sizeDesc || '';
+        descEl.innerText = desc;
+      }
+    }
+
     // Ensure at least one image wrapper is active on load
     const activeWrapper = document.querySelector('.product-image-wrapper.active');
     if (!activeWrapper && imageWrappers.length > 0) {
@@ -753,12 +1120,26 @@
         });
       }
 
-      if (!matched) {
-        let cur = document.querySelector('.product-image-wrapper.active') || imageWrappers[0];
-        if (cur) {
-          cur.classList.remove('hidden');
-          cur.classList.add('active');
-          if (imageUrl) {
+      if (!matched && imageUrl) {
+        const cleanTarget = imageUrl.replace(/^https?:/, '').split('?')[0];
+        imageWrappers.forEach((w) => {
+          const img = w.querySelector('img');
+          const imgSrc = (img?.src || '').replace(/^https?:/, '').split('?')[0];
+          if (imgSrc && (imgSrc.includes(cleanTarget) || cleanTarget.includes(imgSrc))) {
+            w.classList.remove('hidden');
+            w.classList.add('active');
+            matched = true;
+          } else {
+            w.classList.remove('active');
+            w.classList.add('hidden');
+          }
+        });
+
+        if (!matched) {
+          let cur = document.querySelector('.product-image-wrapper.active') || imageWrappers[0];
+          if (cur) {
+            cur.classList.remove('hidden');
+            cur.classList.add('active');
             const img = cur.querySelector('img');
             if (img) img.src = imageUrl;
           }
@@ -769,7 +1150,73 @@
         if (window.PodifaiCustomizer && window.PodifaiCustomizer.reAnchor) {
           window.PodifaiCustomizer.reAnchor();
         }
-      }, 100);
+      }, 50);
+    }
+
+    // Dynamic Swatch Availability Filter based on Size selection & Variant Image / Stock presence
+    function updateAvailableSwatches() {
+      if (!productVariants || productVariants.length === 0) return;
+
+      const sizeGroup = document.querySelector('.variant-option-group--size, [data-option-name*="size" i]');
+      const colorGroup = document.querySelector('.variant-option-group--colour, [data-option-name*="colo" i]');
+
+      if (!colorGroup) return;
+
+      const sizeOptIdx = sizeGroup ? parseInt(sizeGroup.dataset.optionIndex) : null;
+      const colorOptIdx = parseInt(colorGroup.dataset.optionIndex);
+
+      const checkedSize = sizeGroup ? sizeGroup.querySelector('.size-pill-input:checked') : null;
+      const selectedSizeVal = checkedSize ? checkedSize.value : '';
+
+      // Check if product variants have any images configured
+      const storeHasVariantImages = productVariants.some(
+        (v) => !!(v.featured_image?.src || v.featured_media?.preview_image?.src || v.featured_media?.src)
+      );
+
+      const colorSwatches = colorGroup.querySelectorAll('.color-swatch-btn');
+      colorSwatches.forEach((swatch) => {
+        const colorVal = swatch.dataset.optionValue;
+
+        // Find the specific variant for (selectedSizeVal, colorVal)
+        const exactVariant = productVariants.find((v) => {
+          const matchSize = sizeOptIdx === null || !selectedSizeVal || v.options[sizeOptIdx] === selectedSizeVal;
+          const matchColor = v.options[colorOptIdx] === colorVal;
+          return matchSize && matchColor;
+        });
+
+        // Check image presence for this variant or color
+        const hasVariantImg = !!(
+          exactVariant?.featured_image?.src ||
+          exactVariant?.featured_media?.preview_image?.src ||
+          exactVariant?.featured_media?.src
+        );
+        const hasColorImg = productVariants.some(
+          (v) =>
+            v.options[colorOptIdx] === colorVal &&
+            !!(v.featured_image?.src || v.featured_media?.preview_image?.src || v.featured_media?.src)
+        );
+
+        const isImgAvailable = storeHasVariantImages ? hasVariantImg || hasColorImg : true;
+        const isAvailable = exactVariant && exactVariant.available !== false && isImgAvailable;
+
+        if (isAvailable) {
+          swatch.style.display = '';
+          swatch.classList.remove('swatch-hidden');
+        } else {
+          swatch.style.display = 'none';
+          swatch.classList.add('swatch-hidden');
+        }
+      });
+
+      // If active color became hidden, switch active to the first available visible color
+      const currentActiveVisible = colorGroup.querySelector('.color-swatch-btn.active:not(.swatch-hidden)');
+      if (!currentActiveVisible) {
+        const firstVisible = colorGroup.querySelector('.color-swatch-btn:not(.swatch-hidden)');
+        if (firstVisible) {
+          colorSwatches.forEach((s) => s.classList.remove('active'));
+          firstVisible.classList.add('active');
+        }
+      }
     }
 
     function resolveSelectedVariant() {
@@ -778,9 +1225,11 @@
       const selectedOptions = {};
       optionGroups.forEach((group) => {
         const optIndex = parseInt(group.dataset.optionIndex);
-        const activeColorBtn = group.querySelector('.color-swatch-btn.active');
+        const activeColorBtn =
+          group.querySelector('.color-swatch-btn.active:not(.swatch-hidden)') ||
+          group.querySelector('.color-swatch-btn.active');
         const checkedRadio = group.querySelector('.size-pill-input:checked');
-        
+
         let val = '';
         if (activeColorBtn) {
           val = activeColorBtn.dataset.optionValue;
@@ -797,6 +1246,8 @@
           valLabel.innerText = val;
         }
       });
+
+      updateSizeDescription();
 
       const matchedVariant = productVariants.find((v) => {
         return v.options.every((optVal, idx) => {
@@ -817,11 +1268,30 @@
           window.PodifaiCustomizer.updatePrice();
         }
 
-        const imgId = matchedVariant.featured_media?.id || matchedVariant.featured_image?.id;
-        const imgUrl = matchedVariant.featured_media?.preview_image?.src || matchedVariant.featured_image?.src;
+        let variantImgId = matchedVariant.featured_media?.id || matchedVariant.featured_image?.id;
+        let variantImgUrl = matchedVariant.featured_media?.preview_image?.src || matchedVariant.featured_image?.src;
 
-        if (imgId || imgUrl) {
-          switchProductImage(imgId, imgUrl);
+        // If matched variant has no image assigned, fallback to any variant with the same selected Color
+        if (!variantImgId && !variantImgUrl) {
+          const colorGroup = document.querySelector('.variant-option-group--colour, [data-option-name*="colo" i]');
+          if (colorGroup) {
+            const colorOptIdx = parseInt(colorGroup.dataset.optionIndex);
+            const selectedColorVal = selectedOptions[colorOptIdx];
+            if (selectedColorVal) {
+              const colorVariantWithImg = productVariants.find(
+                (v) => v.options[colorOptIdx] === selectedColorVal && (v.featured_image || v.featured_media)
+              );
+              if (colorVariantWithImg) {
+                variantImgId = colorVariantWithImg.featured_media?.id || colorVariantWithImg.featured_image?.id;
+                variantImgUrl =
+                  colorVariantWithImg.featured_media?.preview_image?.src || colorVariantWithImg.featured_image?.src;
+              }
+            }
+          }
+        }
+
+        if (variantImgId || variantImgUrl) {
+          switchProductImage(variantImgId, variantImgUrl);
         }
 
         if (addToCartBtn) {
@@ -832,8 +1302,8 @@
           } else {
             addToCartBtn.disabled = false;
             const btnText = document.getElementById('add-to-cart-text');
-            if (btnText && !btnText.innerHTML.includes('ADD TO CART')) {
-              btnText.innerHTML = `ADD TO CART • <span id="podifai-btn-price-display"></span>`;
+            if (btnText && !btnText.innerHTML.includes('Add to bag')) {
+              btnText.innerHTML = `Add to bag · <span id="podifai-btn-price-display"></span>`;
               if (window.PodifaiCustomizer && window.PodifaiCustomizer.updatePrice) {
                 window.PodifaiCustomizer.updatePrice();
               }
@@ -846,18 +1316,12 @@
     // Attach listeners to Color Swatches
     document.querySelectorAll('.color-swatch-btn').forEach((swatch) => {
       swatch.addEventListener('click', (e) => {
+        if (swatch.classList.contains('swatch-hidden')) return;
         const group = swatch.closest('.variant-option-group');
         if (group) {
           group.querySelectorAll('.color-swatch-btn').forEach((s) => s.classList.remove('active'));
           swatch.classList.add('active');
         }
-        
-        const imgId = swatch.dataset.imageId;
-        const imgUrl = swatch.dataset.imageUrl;
-        if (imgId || imgUrl) {
-          switchProductImage(imgId, imgUrl);
-        }
-
         resolveSelectedVariant();
       });
     });
@@ -872,20 +1336,42 @@
           const input = pill.querySelector('input');
           if (input) {
             input.checked = true;
-            const imgId = input.dataset.imageId;
-            const imgUrl = input.dataset.imageUrl;
-            if (imgId || imgUrl) {
-              switchProductImage(imgId, imgUrl);
-            }
           }
         }
-
+        updateAvailableSwatches();
         resolveSelectedVariant();
       });
     });
 
-    // Initial variant resolution on page load
+    // Initial variant resolution & swatch filtering on page load
+    updateAvailableSwatches();
     resolveSelectedVariant();
+    updateSizeDescription();
+
+    // Size Guide Modal Logic
+    window.openSizeGuideModal = function (sectionId) {
+      const modal = document.getElementById('SizeGuideModal-' + sectionId);
+      if (modal) {
+        modal.style.display = 'flex';
+        // Force reflow
+        void modal.offsetWidth;
+        modal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+      }
+    };
+
+    window.closeSizeGuideModal = function (sectionId) {
+      const modal = document.getElementById('SizeGuideModal-' + sectionId);
+      if (modal) {
+        modal.classList.remove('is-open');
+        setTimeout(() => {
+          if (!modal.classList.contains('is-open')) {
+            modal.style.display = 'none';
+          }
+        }, 250);
+        document.body.style.overflow = '';
+      }
+    };
   });
 </script>
 
@@ -895,31 +1381,105 @@
   "settings": [
     {
       "type": "header",
-      "content": "Typography & Colors"
+      "content": "Theme & Button Colors"
+    },
+    {
+      "type": "color",
+      "id": "primary_button_color",
+      "label": "Primary Accent / Button Color",
+      "default": "#E85A37",
+      "info": "Color for active pills, step badges, active borders, and highlight buttons"
+    },
+    {
+      "type": "color",
+      "id": "primary_button_text_color",
+      "label": "Primary Button Text Color",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "color",
+      "id": "atc_button_color",
+      "label": "Add to Bag Button Color",
+      "default": "#5C314C",
+      "info": "Background color for the main Add to Bag button"
+    },
+    {
+      "type": "color",
+      "id": "atc_button_text_color",
+      "label": "Add to Bag Button Text Color",
+      "default": "#FFFFFF"
     },
     {
       "type": "color",
       "id": "heading_color",
       "label": "Headings Color",
-      "default": "#2b2b2b"
+      "default": "#1a1a1a"
     },
     {
       "type": "color",
       "id": "price_color",
       "label": "Price Color",
-      "default": "#555555"
+      "default": "#1a1a1a"
     },
     {
       "type": "color",
       "id": "accent_color",
       "label": "Accent Color",
-      "default": "#108A48"
+      "default": "#E85A37"
     },
     {
       "type": "color",
       "id": "body_text_color",
       "label": "Body Text Color",
       "default": "#666666"
+    },
+    {
+      "type": "header",
+      "content": "Quantity Selector"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_quantity_selector",
+      "label": "Show Quantity Stepper (+/- buttons)",
+      "default": false,
+      "info": "Enable to show the +/- quantity selector next to the Add to Bag button."
+    },
+    {
+      "type": "header",
+      "content": "Size Descriptions"
+    },
+    {
+      "type": "text",
+      "id": "size_small_desc",
+      "label": "Small Size Description",
+      "default": "8\" × 4\" × 3\" · Compact and lightweight for everyday essentials."
+    },
+    {
+      "type": "text",
+      "id": "size_medium_desc",
+      "label": "Medium Size Description",
+      "default": "10\" × 4\" × 4\" · Fits your water bottle, wallet, keys, and daily essentials."
+    },
+    {
+      "type": "text",
+      "id": "size_large_desc",
+      "label": "Large Size Description",
+      "default": "10.5\" × 4\" × 5\" · A proper carry-all — add a power bank, mini umbrella or snacks."
+    },
+    {
+      "type": "text",
+      "id": "size_general_desc",
+      "label": "General / Fallback Size Description"
+    },
+    {
+      "type": "header",
+      "content": "Size Guide Modal"
+    },
+    {
+      "type": "image_picker",
+      "id": "size_guide_image",
+      "label": "Size Guide Image",
+      "info": "Upload an image to display in the Size Guide popup modal."
     }
   ],
   "blocks": [
