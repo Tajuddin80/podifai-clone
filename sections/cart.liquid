@@ -56,6 +56,17 @@
 {% render 'cart-items-component', children: cart_items_children, section_id: section.id %}
 
 {% stylesheet %}
+  /* Hide the cart count bubble next to 'Your Bag' */
+  .cart-title .cart-bubble,
+  .cart-title sup,
+  .cart-page__title .cart-bubble,
+  .cart-drawer .cart-bubble,
+  .cart-drawer__title .cart-bubble,
+  .cart-title span.cart-bubble,
+  .cart-items__wrapper span.visually-hidden + sup,
+  .cart-bubble {
+    display: none !important;
+  }
   .cart-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -105,8 +116,8 @@
   /* Line item properties clean styling */
   .cart-page__items dl,
   .cart-page__items .cart-item__details,
-  .cart-page__items [class*="property"],
-  .cart-page__items [class*="properties"] {
+  .cart-page__items [class*='property'],
+  .cart-page__items [class*='properties'] {
     font-size: 0.85rem;
     color: #6b7280;
     margin-top: 4px;
@@ -116,7 +127,7 @@
   /* Hide Addon line items (Patch Addon, Embroidery Addon) from the visual list */
   .cart-item--is-addon,
   .cart-drawer__item--is-addon,
-  .cart-item[data-is-addon="true"] {
+  .cart-item[data-is-addon='true'] {
     display: none !important;
   }
 
@@ -163,91 +174,6 @@
     }
   }
 {% endstylesheet %}
-
-<script>
-  (function() {
-    function processCartAddonsAndThumbnails() {
-      const cartRows = document.querySelectorAll('.cart-item, [data-cart-item], .line-item, tr.cart-item, .cart-drawer__item, .cart-page__item, li.cart-item');
-      let visibleItemCount = 0;
-
-      cartRows.forEach((row) => {
-        const textContent = (row.textContent || row.innerText || '').toLowerCase();
-        const rowLinks = row.querySelectorAll('a');
-        let isAddon = false;
-
-        // Detect if row is an Addon product
-        if (
-          textContent.includes('patch addon') ||
-          textContent.includes('embroidery addon') ||
-          textContent.includes('patch-addon') ||
-          textContent.includes('embroidery-addon') ||
-          textContent.includes('addon type:') ||
-          textContent.includes('patches surcharge') ||
-          textContent.includes('embroidery surcharge')
-        ) {
-          isAddon = true;
-        }
-
-        rowLinks.forEach((link) => {
-          const href = (link.getAttribute('href') || '').toLowerCase();
-          if (href.includes('patch-addon') || href.includes('embroidery-addon')) {
-            isAddon = true;
-          }
-        });
-
-        if (isAddon) {
-          // Hide addon completely so user cannot delete or change quantity
-          row.classList.add('cart-item--is-addon');
-          row.style.display = 'none';
-          row.setAttribute('data-is-addon', 'true');
-        } else {
-          visibleItemCount++;
-
-          // Replace blank bag image with Cloudinary Customization Preview URL
-          let previewUrl = '';
-          const propElements = row.querySelectorAll('a, span, p, dd, .cart-item__property, .product-option');
-          propElements.forEach((el) => {
-            const text = el.textContent || el.innerText || '';
-            const href = el.getAttribute('href') || '';
-            if (href.includes('cloudinary.com') || href.includes('res.cloudinary')) {
-              previewUrl = href;
-            } else if (text.includes('cloudinary.com') || text.includes('res.cloudinary')) {
-              const match = text.match(/https?:\/\/[^\s"']+/);
-              if (match) previewUrl = match[0];
-            }
-          });
-
-          if (previewUrl) {
-            const targetImg = row.querySelector('img.cart-item__image, img.line-item__image, .cart-item__media img, .cart-item__image-wrapper img, img');
-            if (targetImg && targetImg.src !== previewUrl) {
-              targetImg.src = previewUrl;
-              targetImg.srcset = previewUrl;
-              targetImg.style.objectFit = 'contain';
-              targetImg.style.borderRadius = '6px';
-            }
-          }
-        }
-      });
-
-      // Update Cart Bubble count to reflect actual main products (e.g. 1 bag instead of 4 items)
-      if (visibleItemCount > 0) {
-        document.querySelectorAll('.cart-bubble__text, .cart-bubble, .header__cart-count, [data-cart-count]').forEach((el) => {
-          if (el.tagName !== 'SPAN' && el.querySelector('.cart-bubble__text')) return;
-          el.innerText = visibleItemCount;
-        });
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', processCartAddonsAndThumbnails);
-    } else {
-      processCartAddonsAndThumbnails();
-    }
-
-    document.addEventListener('cart:updated', () => setTimeout(processCartAddonsAndThumbnails, 200));
-    document.addEventListener('cart:refresh', () => setTimeout(processCartAddonsAndThumbnails, 200));
-  })();
-</script>
 
 {% schema %}
 {

@@ -32,7 +32,6 @@
   | default: custom_settings.patch_unit_price
   | default: '6.00'
 %}
-{% assign patch_label_text = custom_settings.patch_label_text | default: 'Choose your patches:' %}
 
 {% assign embroidery_addon_handle = custom_settings.embroidery_addon_product.handle
   | default: custom_settings.embroidery_addon_product
@@ -96,6 +95,10 @@
         </div>
         <div class="podifai-step-header-meta">
           <span id="podifai-patches-header-count-text"></span>
+          <span class="podifai-embroidery-price-tag">
+            +{{ currency_symbol -}}
+            {{- patch_unit_price -}}
+          </span>
           <button
             type="button"
             class="podifai-clear-all-patches-btn"
@@ -109,11 +112,11 @@
       </div>
 
       <!-- Accordion 1: Character Patches -->
-      <div class="podifai-accordion active" id="podifai-char-accordion">
+      <div class="podifai-accordion" id="podifai-char-accordion">
         <div class="podifai-accordion__trigger">
           <span class="podifai-accordion__label">Character patches</span>
-          <span class="podifai-accordion__tag" id="podifai-active-char-cat-label">Cutie faces</span>
-          <span class="podifai-accordion__icon">&times;</span>
+
+          <span class="podifai-accordion__icon">+</span>
         </div>
         <div class="podifai-accordion__content">
           <!-- Character Category Filter Pills -->
@@ -130,6 +133,7 @@
                   class="podifai-pill-btn {% if forloop.first %}active{% endif %}"
                   data-char-cat="{{ cat_id }}"
                   data-label="{{ cb.settings.title | escape }}"
+                  data-size="{{ cb.settings.size | default: '8cm x 8cm' | escape }}"
                   {{ cb.shopify_attributes }}
                 >
                   {{ cb.settings.title }}
@@ -144,13 +148,26 @@
                 class="podifai-pill-btn active"
                 data-char-cat="cutie-faces"
                 data-label="Cutie faces"
+                data-size="8cm x 8cm"
               >
                 Cutie faces
               </button>
-              <button type="button" class="podifai-pill-btn" data-char-cat="snacks-sweets" data-label="Snacks & sweets">
+              <button
+                type="button"
+                class="podifai-pill-btn"
+                data-char-cat="snacks-sweets"
+                data-label="Snacks & sweets"
+                data-size="8cm x 8cm"
+              >
                 Snacks & sweets
               </button>
-              <button type="button" class="podifai-pill-btn" data-char-cat="tiny-animals" data-label="Tiny animals">
+              <button
+                type="button"
+                class="podifai-pill-btn"
+                data-char-cat="tiny-animals"
+                data-label="Tiny animals"
+                data-size="8cm x 8cm"
+              >
                 Tiny animals
               </button>
               <button
@@ -158,16 +175,25 @@
                 class="podifai-pill-btn"
                 data-char-cat="little-feelings"
                 data-label="Little feelings"
+                data-size="8cm x 8cm"
               >
                 Little feelings
               </button>
             {% endif %}
           </div>
 
+          {% assign first_char_cat_title = '' %}
+          {% assign first_char_cat_size = '8cm x 8cm' %}
+
+          {% if char_category_blocks.size > 0 %}
+            {% assign first_block = char_category_blocks.first %}
+            {% assign first_char_cat_size = first_block.settings.size | default: '8cm x 8cm' %}
+          {% else %}
+            {% assign first_char_cat_size = '8cm x 8cm' %}
+          {% endif %}
+
           <div class="podifai-sublabel" id="podifai-char-sublabel">
-            {{ patch_label_text }}
-            <span id="podifai-char-selected-count">0</span> (+{{ currency_symbol -}}
-            {{- patch_unit_price }} each)
+            Size approximately <span id="podifai-char-cat-size">{{ first_char_cat_size | default: '8cm x 8cm' }}</span>
           </div>
 
           <!-- Character Patches Grid -->
@@ -781,7 +807,6 @@
       <div class="podifai-accordion" id="podifai-alphabet-accordion">
         <div class="podifai-accordion__trigger">
           <span class="podifai-accordion__label">Alphabet patches</span>
-          <span class="podifai-accordion__tag" id="podifai-active-category-label">Please select...</span>
           <span class="podifai-accordion__icon">+</span>
         </div>
         <div class="podifai-accordion__content">
@@ -802,6 +827,7 @@
                   class="podifai-pill-btn {% if forloop.first %}active{% endif %}"
                   data-cat="{{ cat_id }}"
                   data-label="{{ ablock.settings.title | escape }}"
+                  data-size="{{ ablock.settings.size | default: '8cm x 8cm' | escape }}"
                   {{ ablock.shopify_attributes }}
                 >
                   {{ ablock.settings.title }}
@@ -816,22 +842,62 @@
                 class="podifai-pill-btn active"
                 data-cat="black-cap"
                 data-label="Black caps"
+                data-size="8cm x 8cm"
               >
                 Black caps
               </button>
-              <button type="button" class="podifai-pill-btn" data-cat="blue-cap" data-label="Blue caps">
+              <button
+                type="button"
+                class="podifai-pill-btn"
+                data-cat="blue-cap"
+                data-label="Blue caps"
+                data-size="8cm x 8cm"
+              >
                 Blue caps
               </button>
-              <button type="button" class="podifai-pill-btn" data-cat="pink-cap" data-label="Pink caps">
+              <button
+                type="button"
+                class="podifai-pill-btn"
+                data-cat="pink-cap"
+                data-label="Pink caps"
+                data-size="8cm x 8cm"
+              >
                 Pink caps
               </button>
-              <button type="button" class="podifai-pill-btn" data-cat="yellow-cap" data-label="Yellow caps">
+              <button
+                type="button"
+                class="podifai-pill-btn"
+                data-cat="yellow-cap"
+                data-label="Yellow caps"
+                data-size="8cm x 8cm"
+              >
                 Yellow caps
               </button>
-              <button type="button" class="podifai-pill-btn" data-cat="mix-color" data-label="Mix colours">
+              <button
+                type="button"
+                class="podifai-pill-btn"
+                data-cat="mix-color"
+                data-label="Mix colours"
+                data-size="8cm x 8cm"
+              >
                 Mix colours
               </button>
             {% endif %}
+          </div>
+
+          {% assign first_alpha_cat_title = '' %}
+          {% assign first_alpha_cat_size = '8cm x 8cm' %}
+
+          {% if alphabet_blocks.size > 0 %}
+            {% assign first_alpha_block = alphabet_blocks.first %}
+            {% assign first_alpha_cat_size = first_alpha_block.settings.size | default: '8cm x 8cm' %}
+          {% else %}
+            {% assign first_alpha_cat_size = '8cm x 8cm' %}
+          {% endif %}
+
+          <div class="podifai-sublabel" id="podifai-alpha-sublabel">
+            Size approximately
+            <span id="podifai-alpha-cat-size">{{ first_alpha_cat_size | default: '8cm x 8cm' }}</span>
           </div>
 
           <!-- Alphabet Letters Patch Grid -->
@@ -966,14 +1032,17 @@
           </span>
         </div>
       </div>
-      <p class="podifai-embroidery-subtitle">A name, a date, an inside joke — up to 10 characters.</p>
+      <p class="podifai-embroidery-subtitle">
+        Colour, font size and placement may vary slightly. These small differences are inherent to personalisation, not
+        a defect.​
+      </p>
 
       <div class="podifai-embroidery">
         <!-- Dynamic Multi-Text Embroidery Lines Container -->
         <div id="podifai-embroidery-lines" class="podifai-embroidery-lines"></div>
 
         <!-- Add Another Text Button -->
-        <button type="button" id="podifai-add-text-btn" class="podifai-add-text-btn">
+        <button type="button" id="podifai-add-text-btn" class="podifai-add-text-btn" style="display: none !important;">
           <span>+ Add Another Text</span>
         </button>
       </div>
@@ -982,7 +1051,14 @@
     <!-- Live Order Total Summary Breakdown Card -->
     <div class="podifai-total-summary-card" id="podifai-total-summary-card">
       <div class="podifai-summary-row" id="podifai-summary-base-row">
-        <span class="podifai-summary-row-label" id="podifai-summary-product-name">{{ product.title }}</span>
+        <span class="podifai-summary-row-label" id="podifai-summary-product-name">
+          {{- product.title -}}
+          {%- assign init_v = product.selected_or_first_available_variant -%}
+          {%- if init_v and init_v.title != 'Default Title' -%}
+            {%- assign init_size = init_v.option1 | default: init_v.title -%}
+            {%- if init_size != blank %} ({{ init_size }}){% endif -%}
+          {%- endif -%}
+        </span>
         <span class="podifai-summary-row-price" id="podifai-summary-base-price">
           {{- product.selected_or_first_available_variant.price | default: product.price | money -}}
         </span>
@@ -1092,10 +1168,15 @@
 <!-- Load Konva.js -->
 <script src="{{ 'konva.min.js' | asset_url }}" defer></script>
 
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=EB+Garamond:ital,wght@0,400..700;1,400..700&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Red+Hat+Text:ital,wght@0,300..700;1,300..700&display=swap"
+>
+
 <style>
   .podifai-customizer {
     margin: 1.25rem 0;
-    font-family: inherit;
+    font-family: 'Red Hat Text', var(--font-body--family, sans-serif);
     color: #1a1a1a;
   }
 
@@ -1284,22 +1365,33 @@
     font-weight: 500;
   }
 
-  /* Patch Grids: 4 columns */
+  /* Patch Grids: 4 -> 3 -> 2 columns responsive layout */
   .podifai-patch-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin-top: 10px;
+    box-sizing: border-box;
+    width: 100%;
   }
 
-  @media (max-width: 480px) {
+  @media (max-width: 768px) {
     .podifai-patch-grid {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .podifai-patch-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
     }
   }
 
   .podifai-patch-item {
     position: relative;
+    width: 100%;
     aspect-ratio: 1;
     border: 1.5px solid #eae6e1;
     border-radius: 10px;
@@ -1309,9 +1401,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 8px 4px 6px;
-    transition: all 0.2s ease;
+    padding: 6px 4px 4px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     box-sizing: border-box;
+    overflow: hidden;
   }
 
   .podifai-patch-item:hover {
@@ -1324,14 +1417,16 @@
   }
 
   .podifai-patch-img {
-    width: 100px;
-    height: 100px;
+    max-width: 70%;
+    max-height: 70%;
+    width: auto;
+    height: auto;
     object-fit: contain;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
   }
 
   .podifai-patch-label {
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     color: #666666;
     text-align: center;
     white-space: nowrap;
@@ -1366,16 +1461,40 @@
     transform: scale(1);
   }
 
-  /* Alphabet Letters Grid: 5 columns */
+  /* Alphabet Letters Grid: 5 -> 4 -> 3 -> 2 columns responsive layout */
   .podifai-alphabet-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 10px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
     margin-top: 10px;
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  @media (max-width: 768px) {
+    .podifai-alphabet-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .podifai-alphabet-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .podifai-alphabet-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
   }
 
   .podifai-letter-item {
     position: relative;
+    width: 100%;
     aspect-ratio: 1;
     border: 1.5px solid #eae6e1;
     border-radius: 10px;
@@ -1385,7 +1504,7 @@
     align-items: center;
     justify-content: center;
     padding: 6px;
-    transition: all 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
     box-sizing: border-box;
   }
 
@@ -1478,6 +1597,29 @@
   }
 
   /* Multi-Text Embroidery Section */
+  .podifai-embroidery-spec-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fdf8f3;
+    border: 1px dashed #dfcbb5;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+    color: #6d543e;
+    margin-bottom: 6px;
+  }
+
+  .podifai-embroidery-spec-badge strong {
+    color: #3b2c1f;
+    font-weight: 600;
+  }
+
+  .podifai-embroidery-spec-badge svg {
+    flex-shrink: 0;
+    color: #b48347;
+  }
+
   .podifai-embroidery {
     display: flex;
     flex-direction: column;
@@ -1738,6 +1880,7 @@
     let stage = null;
     let layer = null;
     let transformer = null;
+    let deleteBtnGroup = null;
     let mediaContainerEl = null;
 
     // Multi-Text Embroidery State
@@ -1745,7 +1888,7 @@
       {
         id: 'emb-line-1',
         text: '',
-        font: 'Georgia, serif',
+        font: "'DM Serif Display', Georgia, serif",
         color: '#FAF8F5',
         colorName: 'Ivory',
         node: null,
@@ -1821,9 +1964,7 @@
       const clearAllPatchesBtn = document.getElementById('podifai-clear-all-patches-btn');
       if (patchesHeaderCountText) {
         if (patchCount > 0) {
-          patchesHeaderCountText.innerText = `${patchCount} added · +${CURRENCY_SYMBOL}${PATCH_UNIT_PRICE.toFixed(
-            2
-          )} each`;
+          patchesHeaderCountText.innerText = `${patchCount} added`;
           if (clearAllPatchesBtn) clearAllPatchesBtn.style.display = 'inline-block';
         } else {
           patchesHeaderCountText.innerText = '';
@@ -1834,6 +1975,14 @@
       // Live Order Breakdown Card
       const basePriceRow = document.getElementById('podifai-summary-base-price');
       if (basePriceRow) basePriceRow.innerText = formattedBasePrice;
+
+      const checkedSize = document.querySelector('.variant-option-group--size .size-pill-input:checked, .size-pill-input:checked');
+      const sizeVal = checkedSize ? checkedSize.value : '';
+      const productNameEl = document.getElementById('podifai-summary-product-name');
+      const productTitle = '{{ product.title | escape }}';
+      if (productNameEl) {
+        productNameEl.innerText = sizeVal ? `${productTitle} (${sizeVal})` : productTitle;
+      }
 
       const patchesRow = document.getElementById('podifai-summary-patches-row');
       const patchesQtyEl = document.getElementById('podifai-summary-patches-qty');
@@ -1886,6 +2035,7 @@
       if (activePill) {
         currentCharCategory =
           activePill.dataset.charCat || activePill.dataset.category || activePill.textContent.trim();
+        updateCharacterSublabel(activePill);
       }
 
       const items = document.querySelectorAll('#podifai-character-patches .podifai-patch-item');
@@ -1957,6 +2107,7 @@
       if (activeAlphaPill) {
         currentAlphabetCategory =
           activeAlphaPill.dataset.cat || activeAlphaPill.dataset.category || activeAlphaPill.textContent.trim();
+        updateAlphabetSublabel(activeAlphaPill);
       }
 
       const normCurrent = (currentAlphabetCategory || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1986,17 +2137,133 @@
       });
     }
 
+    function formatDimensionString(rawStr) {
+      if (!rawStr) return '8cm x 8cm';
+      let clean = rawStr.toString().trim();
+      const nums = clean.match(/(\d+(?:\.\d+)?)/g);
+      if (!nums || nums.length === 0) return '8cm x 8cm';
+      const w = nums[0];
+      const h = nums.length > 1 ? nums[1] : w;
+      return `${w}cm x ${h}cm`;
+    }
+
+{% assign char_scale_on = section.settings.enable_proportional_scaling_char %}
+{% if char_scale_on == nil %}
+  {% assign char_scale_on = section_settings.enable_proportional_scaling_char %}
+{% endif %}
+{% if char_scale_on == nil %}
+  {% assign char_scale_on = true %}
+{% endif %}
+
+{% assign alpha_scale_on = section.settings.enable_proportional_scaling_alpha %}
+{% if alpha_scale_on == nil %}
+  {% assign alpha_scale_on = section_settings.enable_proportional_scaling_alpha %}
+{% endif %}
+{% if alpha_scale_on == nil %}
+  {% assign alpha_scale_on = true %}
+{% endif %}
+
+    function getPatchDimensionsPx(sizeStr, patchType) {
+      const isCharEnabled = {{ char_scale_on | json }};
+      const isAlphaEnabled = {{ alpha_scale_on | json }};
+
+      const isScalingActive = patchType === 'letter' ? isAlphaEnabled : isCharEnabled;
+
+      if (!isScalingActive) {
+        return { width: 85, height: 85 };
+      }
+
+      if (!sizeStr) return { width: 85, height: 85 };
+
+      const numbers = sizeStr.toString().match(/(\d+(?:\.\d+)?)/g);
+      if (!numbers || numbers.length === 0) return { width: 85, height: 85 };
+
+      let cmW = parseFloat(numbers[0]) || 8;
+      cmW = Math.max(0.5, Math.min(cmW, 12));
+
+      // Visual size offset: 2cm -> 5cm (53px), 3cm -> 6cm (64px), 3.5cm -> 6.5cm (69px), 5cm+ -> 8cm (85px)
+      let visualCm = Math.min(8, cmW + 3);
+      if (cmW >= 5) {
+        visualCm = 8;
+      }
+
+      const BASE_CM_TO_PX = 10.625; // 85px = 8cm max zone scale
+      const visualPx = Math.round(visualCm * BASE_CM_TO_PX);
+
+      return {
+        width: visualPx,
+        height: visualPx
+      };
+    }
+
+    function updateCharacterSublabel(pill) {
+      if (!pill) {
+        pill =
+          document.querySelector('#podifai-char-categories .podifai-pill-btn.active') ||
+          document.querySelector('#podifai-char-categories .podifai-pill-btn');
+      }
+      if (!pill) return;
+
+      const catSize = formatDimensionString(pill.dataset.size || '8cm x 8cm');
+      const sublabelEl = document.getElementById('podifai-char-sublabel');
+      if (sublabelEl) {
+        sublabelEl.innerHTML = `Size approximately <span id="podifai-char-cat-size">${catSize}</span>`;
+      }
+    }
+
+    function updateAlphabetSublabel(pill) {
+      if (!pill) {
+        pill =
+          document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active') ||
+          document.querySelector('#podifai-alphabet-categories .podifai-pill-btn');
+      }
+      if (!pill) return;
+
+      const catSize = formatDimensionString(pill.dataset.size || '8cm x 8cm');
+      const sublabelEl = document.getElementById('podifai-alpha-sublabel');
+      if (sublabelEl) {
+        sublabelEl.innerHTML = `Size approximately <span id="podifai-alpha-cat-size">${catSize}</span>`;
+      }
+    }
+
     function updateActiveHeaderLabels() {
       const activeCharPill = document.querySelector('#podifai-char-categories .podifai-pill-btn.active');
       if (activeCharPill) {
         const charHeaderLabel = document.getElementById('podifai-active-char-cat-label');
         if (charHeaderLabel) charHeaderLabel.innerText = activeCharPill.dataset.label || activeCharPill.innerText;
+        updateCharacterSublabel(activeCharPill);
       }
       const activeAlphaPill = document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active');
       if (activeAlphaPill) {
         const alphaHeaderLabel = document.getElementById('podifai-active-category-label');
         if (alphaHeaderLabel) alphaHeaderLabel.innerText = activeAlphaPill.dataset.label || activeAlphaPill.innerText;
+        updateAlphabetSublabel(activeAlphaPill);
       }
+    }
+
+    let lastCanvasW = 0;
+    let lastCanvasH = 0;
+    let resizeFrameId = null;
+
+    // Helper to position floating X (Delete) button on top-right of selected node
+    function updateDeleteButtonPosition() {
+      if (!stage || !layer || !deleteBtnGroup) return;
+      const nodes = transformer ? transformer.nodes() : [];
+      if (!nodes || nodes.length === 0) {
+        deleteBtnGroup.visible(false);
+        layer.batchDraw();
+        return;
+      }
+      const selectedNode = nodes[0];
+      const box = selectedNode.getClientRect({ relativeTo: layer });
+
+      deleteBtnGroup.position({
+        x: box.x + box.width + 2,
+        y: box.y - 2,
+      });
+      deleteBtnGroup.visible(true);
+      deleteBtnGroup.moveToTop();
+      layer.batchDraw();
     }
 
     // Responsive Canvas Resize & Re-anchor Function
@@ -2005,6 +2272,14 @@
 
       const newRect = mediaContainerEl.getBoundingClientRect();
       if (newRect.width <= 0 || newRect.height <= 0) return;
+
+      // Prevent fractional subpixel micro-reflows that cause mobile screen shaking
+      if (Math.abs(newRect.width - lastCanvasW) < 1.5 && Math.abs(newRect.height - lastCanvasH) < 1.5) {
+        return;
+      }
+
+      lastCanvasW = newRect.width;
+      lastCanvasH = newRect.height;
 
       const newWidth = newRect.width;
       const newHeight = newRect.height;
@@ -2026,19 +2301,26 @@
         }
       });
 
+      const maxEmbW = Math.min(220 * scaleFactor, newWidth * 0.42);
+
       embroideryLines.forEach((line) => {
         if (line.node) {
+          const baseSize = (line.baseFontSize || 30) * scaleFactor;
+          line.node.fontSize(baseSize);
+          if (line.node.width() > maxEmbW) {
+            line.node.fontSize(baseSize * (maxEmbW / line.node.width()));
+          }
+          line.node.offsetX(line.node.width() / 2);
+          line.node.offsetY(line.node.height() / 2);
           line.node.x(line.relX * newWidth);
           line.node.y(line.relY * newHeight);
-          line.node.fontSize((line.baseFontSize || 28) * scaleFactor);
-          line.node.scaleX((line.baseScaleX || 1) * scaleFactor);
-          line.node.scaleY((line.baseScaleY || 1) * scaleFactor);
           if (typeof line.rotation === 'number') {
             line.node.rotation(line.rotation);
           }
         }
       });
 
+      updateDeleteButtonPosition();
       layer.batchDraw();
     }
 
@@ -2059,6 +2341,9 @@
         const width = rect.width || 500;
         const height = rect.height || 500;
 
+        lastCanvasW = width;
+        lastCanvasH = height;
+
         stage = new Konva.Stage({
           container: 'podifai-konva-container',
           width: width,
@@ -2068,31 +2353,109 @@
         layer = new Konva.Layer();
         stage.add(layer);
 
+        // Transformer: Allows 360° rotation and dragging while strictly locking size / preventing resizing
         transformer = new Konva.Transformer({
           rotateEnabled: true,
-          enabledAnchors: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
-          boundBoxFunc: (oldBox, newBox) => {
-            if (newBox.width < 15 || newBox.height < 15) return oldBox;
-            return newBox;
-          },
+          rotateAnchorOffset: 25,
+          resizeEnabled: false,
+          enabledAnchors: [],
+          borderStroke: '#1a1a1a',
+          borderStrokeWidth: 1.5,
+          borderDash: [4, 4],
+          padding: 4,
         });
         layer.add(transformer);
+
+        // Floating Delete / Trash Bin Icon Button (X Icon)
+        deleteBtnGroup = new Konva.Group({
+          name: 'deleteBtnGroup',
+          visible: false,
+          listening: true,
+        });
+
+        const deleteBtnBg = new Konva.Circle({
+          radius: 11,
+          fill: '#ffffff',
+          stroke: '#333333',
+          strokeWidth: 1.5,
+          shadowColor: 'rgba(0, 0, 0, 0.15)',
+          shadowBlur: 3,
+          shadowOffset: { x: 0, y: 1 },
+          shadowOpacity: 0.2,
+          cursor: 'pointer',
+        });
+
+        const deleteBtnIcon = new Konva.Path({
+          data: 'M -3.5 -3.5 L 3.5 3.5 M 3.5 -3.5 L -3.5 3.5',
+          stroke: '#333333',
+          strokeWidth: 1.6,
+          lineCap: 'round',
+          lineJoin: 'round',
+          fill: 'none',
+          cursor: 'pointer',
+        });
+
+        deleteBtnGroup.add(deleteBtnBg);
+        deleteBtnGroup.add(deleteBtnIcon);
+        layer.add(deleteBtnGroup);
+
+        deleteBtnGroup.on('mouseenter', () => {
+          if (typeof document !== 'undefined') document.body.style.cursor = 'pointer';
+          deleteBtnBg.fill('#fee2e2');
+          deleteBtnBg.stroke('#dc2626');
+          deleteBtnIcon.stroke('#dc2626');
+          layer.batchDraw();
+        });
+
+        deleteBtnGroup.on('mouseleave', () => {
+          if (typeof document !== 'undefined') document.body.style.cursor = 'default';
+          deleteBtnBg.fill('#ffffff');
+          deleteBtnBg.stroke('#333333');
+          deleteBtnIcon.stroke('#333333');
+          layer.batchDraw();
+        });
+
+        deleteBtnGroup.on('click tap', (e) => {
+          e.cancelBubble = true;
+          const nodes = transformer ? transformer.nodes() : [];
+          if (nodes && nodes.length > 0) {
+            const targetNode = nodes[0];
+            const patchObj = selectedPatches.find((p) => p.node === targetNode);
+            if (patchObj) {
+              removePatchById(patchObj.id);
+            } else {
+              const lineObj = embroideryLines.find((l) => l.node === targetNode);
+              if (lineObj) {
+                lineObj.text = '';
+                const idx = embroideryLines.indexOf(lineObj);
+                updateEmbroideryLineNode(lineObj, idx);
+                if (typeof renderEmbroideryLinesUI === 'function') renderEmbroideryLinesUI();
+              }
+            }
+            if (transformer) transformer.nodes([]);
+            updateDeleteButtonPosition();
+          }
+        });
 
         stage.on('click tap', (e) => {
           if (e.target === stage) {
             transformer.nodes([]);
-            layer.draw();
+            updateDeleteButtonPosition();
           }
         });
 
         if (window.ResizeObserver) {
           const ro = new ResizeObserver(() => {
-            resizeAndRedrawCanvas();
+            if (resizeFrameId) cancelAnimationFrame(resizeFrameId);
+            resizeFrameId = requestAnimationFrame(resizeAndRedrawCanvas);
           });
           ro.observe(mediaContainerEl);
         }
 
-        window.addEventListener('resize', resizeAndRedrawCanvas);
+        window.addEventListener('resize', () => {
+          if (resizeFrameId) cancelAnimationFrame(resizeFrameId);
+          resizeFrameId = requestAnimationFrame(resizeAndRedrawCanvas);
+        });
         window.addEventListener('orientationchange', () => {
           setTimeout(resizeAndRedrawCanvas, 200);
         });
@@ -2211,7 +2574,7 @@
         if (removed.node) {
           removed.node.destroy();
           transformer.nodes([]);
-          layer.draw();
+          updateDeleteButtonPosition();
         }
         updateUIBadges();
       }
@@ -2249,13 +2612,29 @@
 
       // Stagger positions nicely across canvas
       const patchIndex = selectedPatches.length;
-      const initX = Math.min(Math.max(20, currentW / 2 - 35 + (patchIndex % 6) * 35), currentW - 80);
-      const initY = Math.min(Math.max(20, currentH / 2 - 35 + Math.floor(patchIndex / 6) * 40), currentH - 80);
+      const initX = Math.min(Math.max(50, currentW / 2 + ((patchIndex % 5) - 2) * 45), currentW - 50);
+      const initY = Math.min(Math.max(50, currentH / 2 + Math.floor(patchIndex / 5) * 45), currentH - 50);
       const relX = initX / currentW;
       const relY = initY / currentH;
 
-      const baseWidth = 70;
-      const baseHeight = 70;
+      let rawSizeStr = null;
+      if (btnEl) {
+        rawSizeStr = btnEl.dataset.size || (btnEl.closest('[data-size]') ? btnEl.closest('[data-size]').dataset.size : null);
+      }
+      if (!rawSizeStr) {
+        if (patchType === 'letter') {
+          const activeAlphaPill = document.querySelector('#podifai-alphabet-categories .podifai-pill-btn.active');
+          if (activeAlphaPill) rawSizeStr = activeAlphaPill.dataset.size;
+        } else {
+          const activeCharPill = document.querySelector('#podifai-char-categories .podifai-pill-btn.active');
+          if (activeCharPill) rawSizeStr = activeCharPill.dataset.size;
+        }
+      }
+      if (!rawSizeStr) rawSizeStr = '8cm x 8cm';
+
+      const dim = getPatchDimensionsPx(rawSizeStr, patchType);
+      const baseWidth = dim.width;
+      const baseHeight = dim.height;
 
       const node = new Konva.Image({
         x: initX,
@@ -2263,9 +2642,24 @@
         image: imgObj,
         width: baseWidth,
         height: baseHeight,
+        offsetX: baseWidth / 2,
+        offsetY: baseHeight / 2,
         scaleX: scaleFactor,
         scaleY: scaleFactor,
         draggable: true,
+        dragBoundFunc: function (pos) {
+          if (!stage) return pos;
+          const sw = stage.width();
+          const sh = stage.height();
+          const s = this.scaleX();
+          const halfW = (this.width() * s) / 2;
+          const halfH = (this.height() * s) / 2;
+          const m = 6;
+          return {
+            x: Math.max(halfW + m, Math.min(pos.x, sw - halfW - m)),
+            y: Math.max(halfH + m, Math.min(pos.y, sh - halfH - m)),
+          };
+        },
       });
 
       imgObj.onload = () => layer.draw();
@@ -2290,24 +2684,24 @@
       function syncNodeRelativeState() {
         const w = stage.width();
         const h = stage.height();
-        const sf = w / BASE_STAGE_REF;
         patchObj.relX = node.x() / w;
         patchObj.relY = node.y() / h;
-        patchObj.baseScaleX = node.scaleX() / sf;
-        patchObj.baseScaleY = node.scaleY() / sf;
         patchObj.rotation = node.rotation();
       }
 
-      node.on('dragend transformend', syncNodeRelativeState);
+      node.on('dragmove dragend transform transformend', () => {
+        syncNodeRelativeState();
+        updateDeleteButtonPosition();
+      });
 
       node.on('click tap', () => {
         transformer.nodes([node]);
-        layer.draw();
+        updateDeleteButtonPosition();
       });
 
       layer.add(node);
       transformer.nodes([node]);
-      layer.draw();
+      updateDeleteButtonPosition();
 
       selectedPatches.push(patchObj);
       updateUIBadges();
@@ -2327,6 +2721,7 @@
         const charHeaderLabel = document.getElementById('podifai-active-char-cat-label');
         if (charHeaderLabel) charHeaderLabel.innerText = catLabel;
 
+        updateCharacterSublabel(pill);
         filterCharacterPatchesGrid();
         updateUIBadges();
       });
@@ -2358,6 +2753,7 @@
         const categoryHeaderLabel = document.getElementById('podifai-active-category-label');
         if (categoryHeaderLabel) categoryHeaderLabel.innerText = catLabel;
 
+        updateAlphabetSublabel(pill);
         updateAlphabetGrid();
         updateUIBadges();
       });
@@ -2404,41 +2800,67 @@
       const currentW = stage.width();
       const currentH = stage.height();
       const scaleFactor = currentW / BASE_STAGE_REF;
+      const MAX_EMB_WIDTH = Math.min(220 * scaleFactor, currentW * 0.42);
+      const baseFontSize = 30;
 
       if (!lineObj.node) {
-        const initX = lineObj.relX ? lineObj.relX * currentW : currentW / 2 - 50;
-        const initY = lineObj.relY ? lineObj.relY * currentH : currentH / 2 + 30 + lineIndex * 40;
+        const centerX = currentW / 2;
+        const centerY = currentH * 0.58 + lineIndex * (38 * scaleFactor);
 
-        lineObj.relX = initX / currentW;
-        lineObj.relY = initY / currentH;
-        lineObj.baseFontSize = 28;
+        lineObj.relX = centerX / currentW;
+        lineObj.relY = centerY / currentH;
+        lineObj.baseFontSize = baseFontSize;
 
         const node = new Konva.Text({
-          x: initX,
-          y: initY,
+          x: centerX,
+          y: centerY,
           text: lineObj.text,
-          fontSize: lineObj.baseFontSize * scaleFactor,
+          fontSize: baseFontSize * scaleFactor,
           fontFamily: lineObj.font,
           fill: lineObj.color,
+          align: 'center',
           draggable: true,
+          dragBoundFunc: function (pos) {
+            if (!stage) return pos;
+            const sw = stage.width();
+            const sh = stage.height();
+            const halfW = (this.width() * this.scaleX()) / 2;
+            const halfH = (this.height() * this.scaleY()) / 2;
+            const m = 6;
+            return {
+              x: Math.max(halfW + m, Math.min(pos.x, sw - halfW - m)),
+              y: Math.max(halfH + m, Math.min(pos.y, sh - halfH - m)),
+            };
+          },
         });
+
+        // Enforce 8cm max width constraint
+        if (node.width() > MAX_EMB_WIDTH) {
+          node.fontSize(baseFontSize * scaleFactor * (MAX_EMB_WIDTH / node.width()));
+        }
+        node.offsetX(node.width() / 2);
+        node.offsetY(node.height() / 2);
 
         function syncTextRelativeState() {
           const w = stage.width();
           const h = stage.height();
-          const sf = w / BASE_STAGE_REF;
           lineObj.relX = node.x() / w;
           lineObj.relY = node.y() / h;
-          lineObj.baseScaleX = node.scaleX() / sf;
-          lineObj.baseScaleY = node.scaleY() / sf;
           lineObj.rotation = node.rotation();
         }
 
-        node.on('dragend transformend', syncTextRelativeState);
+        node.on('dragstart', () => {
+          lineObj.isDragged = true;
+        });
+
+        node.on('dragmove dragend transform transformend', () => {
+          syncTextRelativeState();
+          updateDeleteButtonPosition();
+        });
 
         node.on('click tap', () => {
           transformer.nodes([node]);
-          layer.draw();
+          updateDeleteButtonPosition();
         });
 
         layer.add(node);
@@ -2447,11 +2869,41 @@
         lineObj.node.text(lineObj.text);
         lineObj.node.fontFamily(lineObj.font);
         lineObj.node.fill(lineObj.color);
+        lineObj.node.fontSize(baseFontSize * scaleFactor);
+
+        // Enforce 8cm max width constraint
+        if (lineObj.node.width() > MAX_EMB_WIDTH) {
+          lineObj.node.fontSize(baseFontSize * scaleFactor * (MAX_EMB_WIDTH / lineObj.node.width()));
+        }
+        lineObj.node.offsetX(lineObj.node.width() / 2);
+        lineObj.node.offsetY(lineObj.node.height() / 2);
+
+        // Center placement unless manually dragged
+        if (!lineObj.isDragged) {
+          const centerX = currentW / 2;
+          const centerY = currentH * 0.58 + lineIndex * (38 * scaleFactor);
+          lineObj.node.x(centerX);
+          lineObj.node.y(centerY);
+          lineObj.relX = centerX / currentW;
+          lineObj.relY = centerY / currentH;
+        }
       }
 
-      transformer.nodes([lineObj.node]);
-      layer.draw();
+      updateDeleteButtonPosition();
       updateDynamicPrice();
+    }
+
+    function getFontDisplayName(fontStr) {
+      if (!fontStr) return 'DM Serif Display';
+      if (fontStr.includes('Garamond')) return 'Garamond';
+      if (fontStr.includes('Chancery')) return 'Chancery';
+      if (fontStr.includes('DM Serif Display')) return 'DM Serif Display';
+      if (fontStr.includes('Picturama Founder')) return 'Picturama Founder';
+      if (fontStr.includes('Gill Sans')) return 'Gill Sans Light';
+      if (fontStr.includes('Georgia')) return 'DM Serif Display';
+      if (fontStr.includes('Brush Script')) return 'Picturama Founder';
+      if (fontStr.includes('Inter')) return 'Gill Sans Light';
+      return 'DM Serif Display';
     }
 
     function renderEmbroideryLinesUI() {
@@ -2476,21 +2928,31 @@
 
           <!-- Font Style Picker -->
           <div class="podifai-field-group">
-            <label class="podifai-field-label">Font</label>
+            <label class="podifai-field-label">Font: <strong class="podifai-selected-font-name">${getFontDisplayName(line.font)}</strong></label>
             <div class="podifai-font-picker">
               <button type="button" class="podifai-font-btn ${
-                line.font === 'Georgia, serif' ? 'active' : ''
-              }" data-font="Georgia, serif" style="font-family: Georgia, serif;">
+                line.font.includes('DM Serif Display') || line.font.includes('Georgia') ? 'active' : ''
+              }" data-font="'DM Serif Display', Georgia, serif" style="font-family: 'DM Serif Display', Georgia, serif;" title="DM Serif Display">
                 Aa
               </button>
               <button type="button" class="podifai-font-btn ${
-                line.font === "'Brush Script MT', cursive" ? 'active' : ''
-              }" data-font="'Brush Script MT', cursive" style="font-family: 'Brush Script MT', cursive; font-style: italic;">
+                line.font.includes('Picturama Founder') || line.font.includes('Brush Script') ? 'active' : ''
+              }" data-font="'Picturama Founder', 'Brush Script MT', cursive" style="font-family: 'Picturama Founder', 'Brush Script MT', cursive; font-style: italic;" title="Picturama Founder">
                 Aa
               </button>
               <button type="button" class="podifai-font-btn ${
-                line.font === "'Inter', sans-serif" ? 'active' : ''
-              }" data-font="'Inter', sans-serif" style="font-family: 'Inter', sans-serif;">
+                line.font.includes('Gill Sans') || line.font.includes('Inter') ? 'active' : ''
+              }" data-font="'Gill Sans Light', 'Gill Sans', 'Inter', sans-serif" style="font-family: 'Gill Sans Light', 'Gill Sans', sans-serif; font-weight: 300;" title="Gill Sans Light">
+                Aa
+              </button>
+              <button type="button" class="podifai-font-btn ${
+                line.font.includes('Garamond') ? 'active' : ''
+              }" data-font="'EB Garamond', 'Garamond', serif" style="font-family: 'EB Garamond', 'Garamond', serif;" title="Garamond">
+                Aa
+              </button>
+              <button type="button" class="podifai-font-btn ${
+                line.font.includes('Chancery') ? 'active' : ''
+              }" data-font="'Apple Chancery', 'Zapf Chancery', cursive" style="font-family: 'Apple Chancery', 'Zapf Chancery', cursive; font-style: italic;" title="Chancery">
                 Aa
               </button>
             </div>
@@ -2506,7 +2968,6 @@
               type="text"
               class="podifai-text-input"
               maxlength="10"
-              placeholder="e.g. JANICE"
               value="${line.text || ''}"
               autocomplete="off"
             >
@@ -2543,11 +3004,15 @@
         });
 
         const fontBtns = card.querySelectorAll('.podifai-font-btn');
+        const fontNameLabel = card.querySelector('.podifai-selected-font-name');
         fontBtns.forEach((fb) => {
           fb.addEventListener('click', () => {
             fontBtns.forEach((b) => b.classList.remove('active'));
             fb.classList.add('active');
             line.font = fb.dataset.font;
+            if (fontNameLabel) {
+              fontNameLabel.innerText = getFontDisplayName(line.font);
+            }
             updateEmbroideryLineNode(line, index);
           });
         });
@@ -2644,11 +3109,14 @@
         }
       }
 
-      // 2. Temporarily detach transformer bounding boxes
+      // 2. Temporarily detach transformer & hide delete button for clean export
+      if (deleteBtnGroup) {
+        deleteBtnGroup.visible(false);
+      }
       if (transformer) {
         transformer.detach();
-        layer.draw();
       }
+      layer.draw();
 
       // 3. Draw Konva canvas elements in high resolution
       if (stage) {
@@ -2721,20 +3189,20 @@
       const mainItemProperties = {};
 
       if (priceInfo.patchCount > 0 || priceInfo.activeEmbroideryCount > 0) {
-        mainItemProperties['Customization'] = `${priceInfo.patchCount || 0} Patches, ${
+        mainItemProperties['Customisation'] = `${priceInfo.patchCount || 0} Patches, ${
           priceInfo.activeEmbroideryCount || 0
         } Embroidery`;
       }
 
-      embroideryLines.forEach((line, idx) => {
-        if (line.text && line.text.trim() !== '') {
-          mainItemProperties[`Embroidery ${idx + 1}`] = `${line.text} (${line.font.split(',')[0].replace(/'/g, '')}, ${
-            line.colorName || line.color
-          })`;
-        }
+      const activeEmbLines = embroideryLines.filter((l) => l.text && l.text.trim() !== '');
+      activeEmbLines.forEach((line, idx) => {
+        const embKey = activeEmbLines.length > 1 ? `Embroidery ${idx + 1}` : 'Embroidery';
+        mainItemProperties[embKey] = `${line.text} (${line.font.split(',')[0].replace(/'/g, '')}, ${
+          line.colorName || line.color
+        })`;
       });
 
-      mainItemProperties['_Customization Breakdown'] = `${priceInfo.patchCount || 0} Patches (+${CURRENCY_SYMBOL}${(
+      mainItemProperties['_Customisation Breakdown'] = `${priceInfo.patchCount || 0} Patches (+${CURRENCY_SYMBOL}${(
         priceInfo.patchTotal || 0
       ).toFixed(2)}), ${priceInfo.activeEmbroideryCount || 0} Embroidery (+${CURRENCY_SYMBOL}${(
         priceInfo.embroideryTotal || 0
@@ -2744,9 +3212,9 @@
       mainItemProperties['_Base Product Price'] = `${CURRENCY_SYMBOL}${(priceInfo.basePrice || 0).toFixed(2)}`;
 
       if (previewImageUrl) {
-        mainItemProperties['Customization Preview'] = previewImageUrl;
+        mainItemProperties['Preview'] = previewImageUrl;
       } else {
-        mainItemProperties['Customization Preview'] = fullMergedSnapshot;
+        mainItemProperties['Preview'] = fullMergedSnapshot;
       }
 
       if (selectedPatches.length > 0) {
@@ -2867,6 +3335,17 @@
               el.removeAttribute('hidden');
               el.style.display = 'inline-flex';
             });
+
+          // Reset Add to Bag button back to active state after 1.8 seconds
+          setTimeout(() => {
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = `<span id="add-to-cart-text">Add to bag · <span id="podifai-btn-price-display"></span></span>`;
+              if (typeof updateDynamicPrice === 'function') {
+                updateDynamicPrice();
+              }
+            }
+          }, 1800);
 
           return true;
         } else {

@@ -6,8 +6,38 @@
   3. Dynamic Character Categories & Alphabet Categories.
   4. Native Store Variant Integration (Single variant isolation).
   5. Multi-color Swatches without tick marks.
-  6. Collapsible Product Info Accordions (Description, Care, Design).
 {% endcomment %}
+
+<style id="podifai-critical-layout-style">
+  .product-images {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    min-height: 520px;
+    overflow: hidden;
+  }
+  @media (max-width: 850px) {
+    .product-images {
+      min-height: 340px;
+    }
+  }
+  .product-image-wrapper {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: none !important;
+    opacity: 0 !important;
+    align-items: center;
+    justify-content: center;
+  }
+  .product-image-wrapper.active {
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    z-index: 1 !important;
+  }
+</style>
 
 <div class="product-page-container">
   <!-- Left Side: Single Variant Image Media Gallery & Konva Canvas Overlay -->
@@ -94,9 +124,6 @@
         <span class="product-price-current" id="podifai-price-display">
           {{- product.selected_or_first_available_variant.price | default: product.price | money -}}
         </span>
-        {% if product.compare_at_price > product.price or product.price_varies %}
-          <span class="product-price-from">from {{ product.price_min | default: product.price | money }}</span>
-        {% endif %}
       </div>
     </div>
 
@@ -166,15 +193,15 @@
                     {% assign size_desc = '' %}
                     {% if val_down contains 'small' %}
                       {% assign size_desc = section.settings.size_small_desc
-                        | default: '8" × 4" × 3" · Compact and lightweight for everyday essentials.'
+                        | default: '20.5cm (W) x 7cm (D) x 7cm (H)'
                       %}
                     {% elsif val_down contains 'medium' %}
                       {% assign size_desc = section.settings.size_medium_desc
-                        | default: '10" × 4" × 4" · Fits your water bottle, wallet, keys, and daily essentials.'
+                        | default: '24cm (W) x 5cm (D) x 12.5cm (H)'
                       %}
                     {% elsif val_down contains 'large' %}
                       {% assign size_desc = section.settings.size_large_desc
-                        | default: '10.5" × 4" × 5" · A proper carry-all — add a power bank, mini umbrella or snacks.'
+                        | default: '26cm (W) x 8.5cm (D) x 12.5cm (H)'
                       %}
                     {% else %}
                       {% assign size_desc = section.settings.size_general_desc | default: '' %}
@@ -193,7 +220,11 @@
                           checked
                         {% endif %}
                       >
-                      <span class="size-pill-text">{{ value }}</span>
+                      {% assign v_price_str = matched_v.price | money %}
+                      <span class="size-pill-text">
+                        {{- value -}}
+                        {%- if v_price_str != blank %} ({{ v_price_str }}){% endif -%}
+                      </span>
                     </label>
                   {% endfor %}
                 </div>
@@ -236,7 +267,7 @@
               >
                 <div class="variant-option-header">
                   <span class="variant-option-label">
-                    <span class="step-badge">2</span> Pick your {{ option.name | downcase }}:
+                    <span class="step-badge">2</span> Pick your colour:
                     <strong class="selected-option-value">
                       {{- option.selected_value | default: option.values.first -}}
                     </strong>
@@ -372,7 +403,7 @@
           | where: 'type', 'podifai-customizer'
           | first
         %}
-        {% render 'atelier-customizer', block: customizer_block %}
+        {% render 'atelier-customizer', block: customizer_block, section_settings: section.settings %}
 
         <!-- Quantity Selector & Add to Cart CTA -->
         <div class="product-submit-row">
@@ -545,7 +576,7 @@
     max-width: 1440px;
     margin: 0 auto;
     padding: 32px 24px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: inherit;
   }
 
   @media (max-width: 1024px) {
@@ -632,27 +663,36 @@
 
   .product-header {
     margin-bottom: 20px;
+    text-align: center;
   }
 
   .product-title {
-    font-family: Georgia, "Playfair Display", "Times New Roman", serif;
-    font-size: 2.2rem;
-    font-weight: 700;
+    font-family: 'Newsreader', var(--font-h3--family, var(--font-primary--family, Georgia, serif)) !important;
+    font-style: var(--font-h3--style, normal);
+    font-weight: 200 !important;
+    font-size: 46.128px !important;
+    line-height: var(--font-h3--line-height, 1.2);
+    letter-spacing: var(--font-h3--letter-spacing, -0.01em);
+    text-transform: var(--font-h3--case, none);
+    color: var(--color, var(--font-h3-color, var(--podifai-heading-color)));
     margin: 0 0 6px 0;
-    color: var(--podifai-heading-color);
-    letter-spacing: -0.01em;
+    text-align: center;
   }
 
   .product-price {
     display: flex;
     align-items: baseline;
+    justify-content: center;
     gap: 8px;
-    font-size: 1.15rem;
-    font-weight: 700;
+    font-family: 'Red Hat Text', var(--font-body--family, sans-serif) !important;
+    font-size: 12px !important;
+    font-weight: 400 !important;
     color: var(--podifai-price-color);
+    text-align: center;
   }
 
   .product-price-from {
+    font-family: 'Red Hat Text', var(--font-body--family, sans-serif);
     font-size: 0.88rem;
     font-weight: 400;
     color: #888888;
@@ -696,8 +736,10 @@
     align-items: center;
   }
 
-  .variant-option-label strong {
-    font-weight: 700;
+  .variant-option-label strong,
+  .selected-option-value {
+    font-weight: 700 !important;
+    color: #000000 !important;
     margin-left: 4px;
   }
 
@@ -1480,6 +1522,24 @@
       "id": "size_guide_image",
       "label": "Size Guide Image",
       "info": "Upload an image to display in the Size Guide popup modal."
+    },
+    {
+      "type": "header",
+      "content": "Visual Patch Size Difference Settings"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_proportional_scaling_char",
+      "label": "Enable Visual Size Difference for Character Patches",
+      "default": true,
+      "info": "When enabled, character patch sizes (e.g. 2cm, 3.5cm, 5cm) render with visual size differences on canvas. If disabled, all character patches render at uniform size."
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_proportional_scaling_alpha",
+      "label": "Enable Visual Size Difference for Alphabet Patches",
+      "default": true,
+      "info": "When enabled, alphabet letter sizes (e.g. 2cm, 3.5cm, 5cm) render with visual size differences on canvas. If disabled, all alphabet letters render at uniform size."
     }
   ],
   "blocks": [
@@ -1590,6 +1650,13 @@
           "default": "Cute Animals"
         },
         {
+          "type": "text",
+          "id": "size",
+          "label": "Patch Size / Dimensions",
+          "default": "8cm x 8cm",
+          "info": "Displayed in the category sublabel, e.g. 8cm x 8cm"
+        },
+        {
           "type": "header",
           "content": "Unlimited Metafield Data Source"
         },
@@ -1684,6 +1751,13 @@
           "id": "title",
           "label": "Category Title",
           "default": "Black capital letters"
+        },
+        {
+          "type": "text",
+          "id": "size",
+          "label": "Letter Patch Size / Dimensions",
+          "default": "8cm x 8cm",
+          "info": "Displayed in the category sublabel, e.g. 8cm x 8cm"
         },
         {
           "type": "header",

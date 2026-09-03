@@ -41,21 +41,21 @@
 
     {% comment %} Universal Addon Product Suppression (Hide Addons from Recommendations, Cards, Search, and Collections) {% endcomment %}
     <style>
-      a[href*="/products/patch-addon"],
-      a[href*="/products/embroidery-addon"],
-      a[href*="patch-addon"],
-      a[href*="embroidery-addon"],
-      .product-card:has(a[href*="addon"]),
-      .collection-product:has(a[href*="addon"]),
-      .search-result:has(a[href*="addon"]),
-      [class*="recommendation"]:has(a[href*="addon"]),
-      li:has(a[href*="addon"]),
-      .grid__item:has(a[href*="addon"]),
-      .card-wrapper:has(a[href*="addon"]),
-      .product-grid-item:has(a[href*="addon"]),
-      .product-item:has(a[href*="addon"]),
-      div:has(> a[href*="addon"]),
-      div:has(> * > a[href*="addon"][class*="product"]) {
+      a[href*='/products/patch-addon'],
+      a[href*='/products/embroidery-addon'],
+      a[href*='patch-addon'],
+      a[href*='embroidery-addon'],
+      .product-card:has(a[href*='addon']),
+      .collection-product:has(a[href*='addon']),
+      .search-result:has(a[href*='addon']),
+      [class*='recommendation']:has(a[href*='addon']),
+      li:has(a[href*='addon']),
+      .grid__item:has(a[href*='addon']),
+      .card-wrapper:has(a[href*='addon']),
+      .product-grid-item:has(a[href*='addon']),
+      .product-item:has(a[href*='addon']),
+      div:has(> a[href*='addon']),
+      div:has(> * > a[href*='addon'][class*='product']) {
         display: none !important;
       }
     </style>
@@ -171,37 +171,52 @@
       {% render 'quick-add-modal' %}
     {% endif %}
 
-        {% comment %} Global Cart & Drawer Unified Pricing & Real-Time Sync Engine (100% Responsive & Non-Blocking) {% endcomment %}
     <script>
-      (function() {
+      (function () {
         let isSyncing = false;
         let syncTimeout = null;
 
         function updateHeaderCountUI(count) {
           try {
-            const countEls = document.querySelectorAll('#header-component sup, .header-actions sup, header a sup, .cart-bubble');
-            const textEls = document.querySelectorAll('#cart-bubble-text, .cart-bubble__text, [ref="cartBubbleText"]');
+            const countEls = document.querySelectorAll(
+              '#header-component sup, .header-actions sup, header a sup, .cart-bubble'
+            );
+            const textEls = document.querySelectorAll('.cart-bubble__text-count, [ref="cartBubbleCount"]');
+            textEls.forEach((el) => {
+              if (el) {
+                el.innerText = count;
+                if (count > 0) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+              }
+            });
 
-            textEls.forEach(el => { if (el) el.innerText = count; });
-
-            countEls.forEach(el => {
+            countEls.forEach((el) => {
               if (!el) return;
               if (count > 0) {
                 el.removeAttribute('hidden');
+                el.classList.remove('visually-hidden');
                 el.style.setProperty('display', 'inline-flex', 'important');
                 el.style.setProperty('visibility', 'visible', 'important');
                 el.style.setProperty('opacity', '1', 'important');
-                const span = el.querySelector('span, .cart-bubble__text');
-                if (span) {
-                  span.innerText = count;
-                  span.style.setProperty('display', 'inline-block', 'important');
+
+                // Add has-cart class to parent cart-icon if it exists
+                const cartIcon = el.closest('cart-icon');
+                if (cartIcon) {
+                  cartIcon.classList.add('header-actions__cart-icon--has-cart');
                 }
               } else {
                 el.setAttribute('hidden', '');
+                el.classList.add('visually-hidden');
                 el.style.setProperty('display', 'none', 'important');
+
+                // Remove has-cart class from parent cart-icon if it exists
+                const cartIcon = el.closest('cart-icon');
+                if (cartIcon) {
+                  cartIcon.classList.remove('header-actions__cart-icon--has-cart');
+                }
               }
             });
-          } catch(e){}
+          } catch (e) {}
         }
 
         function analyzeCart(cart) {
@@ -225,7 +240,7 @@
               totalRequiredEmbroidery: 0,
               mainItemCount: 0,
               trueCartSubtotalCents: 0,
-              formattedSubtotal: 'RM0.00'
+              formattedSubtotal: 'RM0.00',
             };
           }
 
@@ -234,9 +249,14 @@
             const h = (it.handle || '').toLowerCase();
             const p = it.properties || {};
 
-            const isPatch = t.includes('patch') || h.includes('patch') || (p['Addon Type'] && /patch/i.test(p['Addon Type']));
-            const isEmbroidery = t.includes('embroidery') || h.includes('embroidery') || (p['Addon Type'] && /embroidery/i.test(p['Addon Type']));
-            const isAddon = isPatch || isEmbroidery || t.includes('surcharge') || h.includes('addon') || p['_parent_item'];
+            const isPatch =
+              t.includes('patch') || h.includes('patch') || (p['Addon Type'] && /patch/i.test(p['Addon Type']));
+            const isEmbroidery =
+              t.includes('embroidery') ||
+              h.includes('embroidery') ||
+              (p['Addon Type'] && /embroidery/i.test(p['Addon Type']));
+            const isAddon =
+              isPatch || isEmbroidery || t.includes('surcharge') || h.includes('addon') || p['_parent_item'];
 
             if (isPatch) {
               patchItem = it;
@@ -244,23 +264,31 @@
               embroideryItem = it;
             } else if (!isAddon) {
               mainItemCount += it.quantity;
-              const isCustomized = p['Customization Preview'] || p['_patches_per_bag'] || p['Customization'];
+              const isCustomized =
+                p['Preview'] ||
+                p['Customisation Preview'] ||
+                p['Customization Preview'] ||
+                p['_patches_per_bag'] ||
+                p['Customisation'] ||
+                p['Customization'] ||
+                p['Embroidery'];
               if (isCustomized) {
                 let patchesPerBag = parseInt(p['_patches_per_bag']) || 0;
                 let embroideryPerBag = parseInt(p['_embroidery_per_bag']) || 0;
 
-                if (!patchesPerBag && p['Customization']) {
-                  const m = p['Customization'].match(/(\d+)\s*Patch/i);
+                const custStr = p['Customisation'] || p['Customization'] || '';
+                if (!patchesPerBag && custStr) {
+                  const m = custStr.match(/(\d+)\s*Patch/i);
                   if (m) patchesPerBag = parseInt(m[1]);
                 }
-                if (!embroideryPerBag && p['Customization']) {
-                  const m = p['Customization'].match(/(\d+)\s*Embroidery/i);
+                if (!embroideryPerBag && custStr) {
+                  const m = custStr.match(/(\d+)\s*Embroidery/i);
                   if (m) embroideryPerBag = parseInt(m[1]);
                 }
 
                 const bagQty = it.quantity;
-                totalRequiredPatches += (patchesPerBag * bagQty);
-                totalRequiredEmbroidery += (embroideryPerBag * bagQty);
+                totalRequiredPatches += patchesPerBag * bagQty;
+                totalRequiredEmbroidery += embroideryPerBag * bagQty;
 
                 const unitPatchFee = patchesPerBag * 600;
                 const unitEmbroideryFee = embroideryPerBag * 2000;
@@ -273,7 +301,7 @@
                   key: it.key,
                   qty: bagQty,
                   unitTotalFormatted: 'RM' + (unitTotal / 100).toFixed(2),
-                  lineTotalFormatted: 'RM' + (lineTotal / 100).toFixed(2)
+                  lineTotalFormatted: 'RM' + (lineTotal / 100).toFixed(2),
                 });
               } else {
                 regularProducts.push(it);
@@ -294,7 +322,7 @@
             totalRequiredEmbroidery,
             mainItemCount,
             trueCartSubtotalCents,
-            formattedSubtotal
+            formattedSubtotal,
           };
         }
 
@@ -306,10 +334,14 @@
 
             // 1. Update line item prices for customized bags
             analysis.customizedBags.forEach((bag) => {
-              const rows = document.querySelectorAll(`[data-key="${bag.key}"], tr:has([href*="${bag.key}"]), .cart-item:has([href*="${bag.key}"])`);
-              rows.forEach(row => {
-                const priceEls = row.querySelectorAll('.cart-items__price text-component, .cart-item__price, [class*="price-width"] text-component, .cart-items__price span');
-                priceEls.forEach(pe => {
+              const rows = document.querySelectorAll(
+                `[data-key="${bag.key}"], tr:has([href*="${bag.key}"]), .cart-item:has([href*="${bag.key}"])`
+              );
+              rows.forEach((row) => {
+                const priceEls = row.querySelectorAll(
+                  '.cart-items__price text-component, .cart-item__price, [class*="price-width"] text-component, .cart-items__price span'
+                );
+                priceEls.forEach((pe) => {
                   if (pe && pe.children.length === 0 && pe.innerText !== bag.lineTotalFormatted) {
                     pe.innerText = bag.lineTotalFormatted;
                   }
@@ -318,32 +350,50 @@
             });
 
             // 2. Update Subtotal everywhere on the Cart Page and Cart Drawer
-            document.querySelectorAll(
-              '.cart-summary__subtotal-value, .cart__total-value, [data-cart-subtotal-value], [data-cart-total-value], .cart-summary [class*="value"], .cart-drawer__footer [class*="value"], .cart__total, caption span'
-            ).forEach((el) => {
-              if (el && !el.children.length && el.innerText !== analysis.formattedSubtotal) {
-                el.innerText = analysis.formattedSubtotal;
-              }
-            });
-
-            document.querySelectorAll('.cart-drawer__footer, .cart-drawer__summary, #cart-drawer footer, .cart-page__summary, .cart-summary').forEach((container) => {
-              container.querySelectorAll('*').forEach((node) => {
-                if (node.children.length === 0 && /^RM\s*\d+(\.\d{2})?$/i.test(node.innerText.trim()) && !node.closest('.cart-item') && !node.closest('tr')) {
-                  if (node.innerText !== analysis.formattedSubtotal) {
-                    node.innerText = analysis.formattedSubtotal;
-                  }
+            document
+              .querySelectorAll(
+                '.cart-summary__subtotal-value, .cart__total-value, [data-cart-subtotal-value], [data-cart-total-value], .cart-summary [class*="value"], .cart-drawer__footer [class*="value"], .cart__total, caption span'
+              )
+              .forEach((el) => {
+                if (el && !el.children.length && el.innerText !== analysis.formattedSubtotal) {
+                  el.innerText = analysis.formattedSubtotal;
                 }
               });
-            });
+
+            document
+              .querySelectorAll(
+                '.cart-drawer__footer, .cart-drawer__summary, #cart-drawer footer, .cart-page__summary, .cart-summary'
+              )
+              .forEach((container) => {
+                container.querySelectorAll('*').forEach((node) => {
+                  if (
+                    node.children.length === 0 &&
+                    /^RM\s*\d+(\.\d{2})?$/i.test(node.innerText.trim()) &&
+                    !node.closest('.cart-item') &&
+                    !node.closest('tr')
+                  ) {
+                    if (node.innerText !== analysis.formattedSubtotal) {
+                      node.innerText = analysis.formattedSubtotal;
+                    }
+                  }
+                });
+              });
 
             // 3. Hide standalone companion addon items
-            document.querySelectorAll('.cart-drawer .cart-items__table-row, .cart-drawer .cart-item, .cart-drawer li, .cart-items__table-row, tr.cart-item').forEach((row) => {
-              const txt = (row.textContent || '').toLowerCase();
-              if ((txt.includes('patch') || txt.includes('embroidery')) && (txt.includes('addon') || txt.includes('surcharge'))) {
-                row.style.display = 'none';
-              }
-            });
-          } catch(e){}
+            document
+              .querySelectorAll(
+                '.cart-drawer .cart-items__table-row, .cart-drawer .cart-item, .cart-drawer li, .cart-items__table-row, tr.cart-item'
+              )
+              .forEach((row) => {
+                const txt = (row.textContent || '').toLowerCase();
+                if (
+                  (txt.includes('patch') || txt.includes('embroidery')) &&
+                  (txt.includes('addon') || txt.includes('surcharge'))
+                ) {
+                  row.style.display = 'none';
+                }
+              });
+          } catch (e) {}
         }
 
         async function syncCartEngine() {
@@ -354,12 +404,22 @@
             const cart = await res.json();
             if (!cart || !cart.items) return;
 
-            const onlyAddonsRemain = cart.items.length > 0 && cart.items.every(it => {
-              const t = (it.title || '').toLowerCase();
-              const h = (it.handle || '').toLowerCase();
-              const p = it.properties || {};
-              return t.includes('patch') || t.includes('embroidery') || t.includes('addon') || t.includes('surcharge') || h.includes('addon') || p['_parent_item'] || p['Addon Type'];
-            });
+            const onlyAddonsRemain =
+              cart.items.length > 0 &&
+              cart.items.every((it) => {
+                const t = (it.title || '').toLowerCase();
+                const h = (it.handle || '').toLowerCase();
+                const p = it.properties || {};
+                return (
+                  t.includes('patch') ||
+                  t.includes('embroidery') ||
+                  t.includes('addon') ||
+                  t.includes('surcharge') ||
+                  h.includes('addon') ||
+                  p['_parent_item'] ||
+                  p['Addon Type']
+                );
+              });
 
             if (onlyAddonsRemain || cart.items.length === 0) {
               if (onlyAddonsRemain) {
@@ -369,9 +429,26 @@
               }
 
               updateHeaderCountUI(0);
-              document.querySelectorAll('.cart-summary__subtotal-value, .cart__total-value, [data-cart-subtotal-value], [data-cart-total-value], .cart-drawer__footer [class*="value"]').forEach(el => el.innerText = 'RM0.00');
-              document.querySelectorAll('.cart-drawer__footer, .cart-drawer__summary, #cart-drawer footer, .cart-page__summary').forEach(el => el.style.display = 'none');
-              document.querySelectorAll('.cart-drawer .cart-items__table-row, .cart-drawer .cart-item, .cart-drawer li, .cart-items__table-row').forEach(el => el.style.display = 'none');
+              document
+                .querySelectorAll(
+                  '.cart-summary__subtotal-value, .cart__total-value, [data-cart-subtotal-value], [data-cart-total-value], .cart-drawer__footer [class*="value"]'
+                )
+                .forEach((el) => (el.innerText = 'RM0.00'));
+              document
+                .querySelectorAll(
+                  '.cart-drawer__footer, .cart-drawer__summary, #cart-drawer footer, .cart-page__summary'
+                )
+                .forEach((el) => (el.style.display = 'none'));
+              document
+                .querySelectorAll(
+                  '.cart-drawer .cart-items__table-row, .cart-drawer .cart-item, .cart-drawer li, .cart-items__table-row'
+                )
+                .forEach((el) => (el.style.display = 'none'));
+              document
+                .querySelectorAll(
+                  '[class*="free-shipping"], [class*="shipping-bar"], [class*="shipping_bar"], .cart-drawer [class*="shipping"], [data-free-shipping-bar]'
+                )
+                .forEach((el) => (el.style.display = 'none'));
               return;
             }
 
@@ -395,8 +472,8 @@
               isSyncing = true;
               await fetch('/cart/update.js', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'x-cart-sync': '1' },
-                body: JSON.stringify({ updates })
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-cart-sync': '1' },
+                body: JSON.stringify({ updates }),
               });
               isSyncing = false;
               applyPricePatches(analysis);
@@ -421,11 +498,20 @@
 
         // Fetch Interceptor: Trigger sync on cart calls without capturing or blocking anything
         const origFetch = window.fetch;
-        window.fetch = function() {
+        window.fetch = function () {
           const url = arguments[0];
           const options = arguments[1] || {};
-          const isInternalSync = options.headers && (options.headers['x-cart-sync'] || (typeof options.headers.get === 'function' && options.headers.get('x-cart-sync')));
-          const isCartCall = typeof url === 'string' && (url.includes('/cart/change') || url.includes('/cart/update') || url.includes('/cart/add') || url.includes('/cart/clear') || url.includes('/cart?'));
+          const isInternalSync =
+            options.headers &&
+            (options.headers['x-cart-sync'] ||
+              (typeof options.headers.get === 'function' && options.headers.get('x-cart-sync')));
+          const isCartCall =
+            typeof url === 'string' &&
+            (url.includes('/cart/change') ||
+              url.includes('/cart/update') ||
+              url.includes('/cart/add') ||
+              url.includes('/cart/clear') ||
+              url.includes('/cart?'));
 
           return origFetch.apply(this, arguments).then((res) => {
             if (isCartCall && !isInternalSync && !isSyncing) {
@@ -440,21 +526,28 @@
         document.addEventListener('cart:refresh', () => triggerSyncDebounced(50));
 
         // Light, non-capturing listener on click to trigger calculation on quantity changes
-        document.addEventListener('click', function(e) {
-          const btn = e.target.closest('.quantity-selector button, button[name="plus"], button[name="minus"], .quantity-btn, .cart-items__remove, [data-cart-remove], .cart-item__remove');
+        document.addEventListener('click', function (e) {
+          const btn = e.target.closest(
+            '.quantity-selector button, button[name="plus"], button[name="minus"], .quantity-btn, .cart-items__remove, [data-cart-remove], .cart-item__remove'
+          );
           if (btn) {
             triggerSyncDebounced(250);
           }
         });
 
         // Light, non-capturing listener on change for quantity typing
-        document.addEventListener('change', function(e) {
-          const input = e.target.closest('input.quantity-selector__input, .quantity-selector input, input[name="updates[]"]');
+        document.addEventListener('change', function (e) {
+          const input = e.target.closest(
+            'input.quantity-selector__input, .quantity-selector input, input[name="updates[]"]'
+          );
           if (input) {
             triggerSyncDebounced(250);
           }
         });
       })();
     </script>
+
+    <!-- Load Konva.js -->
+    <script src="{{ 'konva.min.js' | asset_url }}" defer></script>
   </body>
 </html>

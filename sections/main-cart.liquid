@@ -56,14 +56,15 @@
 {% render 'cart-items-component', children: cart_items_children, section_id: section.id %}
 
 {% stylesheet %}
-  /* Hide count bubble ONLY next to 'Your Bag' heading, keeping header bubble visible */
+  /* Hide the cart count bubble next to 'Your Bag' */
   .cart-title .cart-bubble,
-  .cart-page__title .cart-bubble,
-  .cart-drawer__title .cart-bubble,
   .cart-title sup,
-  .cart-page__title sup,
-  .cart-drawer__title sup,
-  .cart-items__wrapper span.visually-hidden + sup {
+  .cart-page__title .cart-bubble,
+  .cart-drawer .cart-bubble,
+  .cart-drawer__title .cart-bubble,
+  .cart-title span.cart-bubble,
+  .cart-items__wrapper span.visually-hidden + sup,
+  .cart-bubble {
     display: none !important;
   }
   .cart-page {
@@ -115,8 +116,8 @@
   /* Line item properties clean styling */
   .cart-page__items dl,
   .cart-page__items .cart-item__details,
-  .cart-page__items [class*="property"],
-  .cart-page__items [class*="properties"] {
+  .cart-page__items [class*='property'],
+  .cart-page__items [class*='properties'] {
     font-size: 0.85rem;
     color: #6b7280;
     margin-top: 4px;
@@ -126,7 +127,7 @@
   /* Hide Addon line items (Patch Addon, Embroidery Addon) from the visual list */
   .cart-item--is-addon,
   .cart-drawer__item--is-addon,
-  .cart-item[data-is-addon="true"] {
+  .cart-item[data-is-addon='true'] {
     display: none !important;
   }
 

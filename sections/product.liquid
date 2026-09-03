@@ -135,8 +135,9 @@
                       data-image-url="{{ img_url | image_url: width: 1200 }}"
                       {% if option.selected_value == value or forloop.first %}checked{% endif %}
                     >
-                    <span class="size-pill-text">{{ value }}</span>
-                  </label>
+                      {% assign v_price_str = matched_v.price | money %}
+                      <span class="size-pill-text">{{ value }}{% if v_price_str != blank %} ({{ v_price_str }}){% endif %}</span>
+                    </label>
                 {% endfor %}
               </div>
             </div>
@@ -151,7 +152,7 @@
             <div class="variant-option-group" data-option-index="{{ opt_idx }}" data-option-name="{{ option.name | escape }}">
               <div class="variant-option-header">
                 <span class="variant-option-label">
-                  Pick your {{ option.name | downcase }}: 
+                  Pick your colour: 
                   <strong class="selected-option-value">{{ option.selected_value | default: option.values.first }}</strong>
                 </span>
               </div>
@@ -249,8 +250,9 @@
                       data-image-url="{{ img_url | image_url: width: 1200 }}"
                       {% if option.selected_value == value or forloop.first %}checked{% endif %}
                     >
-                    <span class="size-pill-text">{{ value }}</span>
-                  </label>
+                      {% assign v_price_str = matched_v.price | money %}
+                      <span class="size-pill-text">{{ value }}{% if v_price_str != blank %} ({{ v_price_str }}){% endif %}</span>
+                    </label>
                 {% endfor %}
               </div>
             </div>
@@ -260,7 +262,7 @@
 
       <!-- Steps 3 & 4: Customizer Block (Patches & Embroidery) -->
       {% assign customizer_block = section.blocks | where: "type", "atelier-customizer" | first | default: section.blocks | where: "type", "podifai-customizer" | first %}
-      {% render 'atelier-customizer', block: customizer_block %}
+      {% render 'atelier-customizer', block: customizer_block, section_settings: section.settings %}
 
       <!-- Quantity Selector & Add to Cart CTA -->
       <div class="product-submit-row">
@@ -419,20 +421,32 @@
 
   .product-header {
     margin-bottom: 24px;
+    text-align: center;
   }
 
   .product-title {
-    font-family: Georgia, "Playfair Display", "Times New Roman", serif;
-    font-size: 2.2rem;
-    font-weight: 400;
+    font-family: 'Newsreader', var(--font-h3--family, var(--font-primary--family, Georgia, serif)) !important;
+    font-style: var(--font-h3--style, normal);
+    font-weight: 400 !important;
+    font-size: 46.128px !important;
+    line-height: var(--font-h3--line-height, 1.2);
+    letter-spacing: var(--font-h3--letter-spacing, -0.01em);
+    text-transform: var(--font-h3--case, none);
+    color: var(--color, var(--font-h3-color, var(--podifai-heading-color)));
     margin: 0 0 6px 0;
-    color: var(--podifai-heading-color);
-    letter-spacing: -0.01em;
+    text-align: center;
   }
 
   .product-price {
-    font-size: 0.95rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    font-family: 'Red Hat Text', var(--font-body--family, sans-serif) !important;
+    font-size: 12px !important;
+    font-weight: 400 !important;
     color: var(--podifai-price-color);
+    text-align: center;
   }
 
   /* Variant Selection Groups */
@@ -451,6 +465,12 @@
     font-size: 0.88rem;
     font-weight: 500;
     color: var(--podifai-green);
+  }
+
+  .variant-option-label strong,
+  .selected-option-value {
+    font-weight: 700 !important;
+    color: #000000 !important;
   }
 
   .size-guide-wrapper {
@@ -1030,6 +1050,13 @@
           "default": "Cute Animals"
         },
         {
+          "type": "text",
+          "id": "size",
+          "label": "Patch Size / Dimensions",
+          "default": "8cm x 8cm",
+          "info": "Displayed in the category sublabel, e.g. 8cm x 8cm"
+        },
+        {
           "type": "header",
           "content": "Unlimited Metafield Data Source"
         },
@@ -1124,6 +1151,13 @@
           "id": "title",
           "label": "Category Title",
           "default": "Black capital letters"
+        },
+        {
+          "type": "text",
+          "id": "size",
+          "label": "Letter Patch Size / Dimensions",
+          "default": "8cm x 8cm",
+          "info": "Displayed in the category sublabel, e.g. 8cm x 8cm"
         },
         {
           "type": "header",

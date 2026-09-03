@@ -13,7 +13,6 @@
 {% endcapture %}
 
 {% capture product_details %}
-  {% render 'podifai-customizer' %}
   {% content_for 'block',
     type: '_product-details',
     id: 'product-details',
@@ -178,6 +177,23 @@
 %}
 
 {% stylesheet %}
+  /* Product Title Font Size & Typography Matching Atelier Theme h3 */
+  .product-title,
+  .product-information h1,
+  .product-information .view-product-title,
+  .product-details .view-product-title,
+  .product-information [class*="product-title"],
+  .product-information [class*="title"] {
+    font-family: var(--font-h3--family, var(--font-primary--family, "Newsreader", Georgia, serif));
+    font-style: var(--font-h3--style, normal);
+    font-weight: 400 !important;
+    font-size: var(--font-h3--size, 2.2rem);
+    line-height: var(--font-h3--line-height, 1.2);
+    letter-spacing: var(--font-h3--letter-spacing, -0.01em);
+    text-transform: var(--font-h3--case, none);
+    color: var(--color, var(--font-h3-color, inherit));
+  }
+
   .sticky-add-to-cart__bar {
     position: fixed;
     bottom: 20px;
